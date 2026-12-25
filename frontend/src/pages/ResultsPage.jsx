@@ -1,471 +1,620 @@
-import React, { useState, useEffect } from 'react';
-import { resultsAPI } from '../services/api';
-import LoadingSpinner from '../components/LoadingSpinner';
-import { 
-  ChartBarIcon, 
-  TrophyIcon, 
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ChartBarIcon,
+  TrophyIcon,
   UserGroupIcon,
   CheckBadgeIcon,
-  ArrowTrendingUpIcon,
-  ClockIcon
+  ArrowPathIcon,
+  ClockIcon,
+  EyeSlashIcon,
+  ScaleIcon,
 } from '@heroicons/react/24/outline';
 import {
-  PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, Legend, ResponsiveContainer, LineChart, Line, Area,
-  AreaChart
+  PieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
 } from 'recharts';
+import { resultsAPI, extractApiError } from '../services/api';
+import { useTheme } from '../context/ThemeContext';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardSkeleton,
+  CountdownTimer,
+  EmptyState,
+  StatSkeleton,
+} from '../components/ui';
+
+const FALLBACK_COLORS = ['#2563EB', '#0D9488', '#D6A84F', '#102A43', '#4F46E5', '#0284C7'];
 
 const ResultsPage = () => {
-  const [results, setResults] = useState(null);
+  const { isDark } = useTheme();
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
 
-  useEffect(() => {
-    fetchResults();
-    // Refresh results every 30 seconds
-    const interval = setInterval(fetchResults, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchResults = async () => {
+  const fetchResults = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
     try {
       const response = await resultsAPI.getResults();
-      setResults(response.data.data);
-      setLastUpdated(new Date().toLocaleTimeString());
+      setData(response.data.data);
       setError('');
-    } catch (error) {
-      setError('Failed to load results. Please try again.');
-      console.error('Error fetching results:', error);
+    } catch (err) {
+      setError(extractApiError(err, 'Unable to load election results right now.'));
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, []);
 
-  // Custom tooltip for charts
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-white p-4 rounded-lg shadow-lg border border-gray-200">
-          <p className="font-semibold text-gray-900">{payload[0].payload.party_name}</p>
-          <p className="text-primary-600">Votes: {payload[0].value}</p>
-          <p className="text-green-600">Percentage: {payload[0].payload.percentage}%</p>
-        </div>
-      );
-    }
-    return null;
-  };
+  useEffect(() => {
+    fetchResults(false);
+  }, [fetchResults]);
 
-  // Colors for pie chart
-  const COLORS = ['#1E88E5', '#43A047', '#FB8C00', '#E53935', '#8E24AA', '#00ACC1'];
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const interval = setInterval(() => fetchResults(false), 30000);
+    return () => clearInterval(interval);
+  }, [autoRefresh, fetchResults]);
+
+  const axisColor = isDark ? '#94a3b8' : '#64748b';
+  const gridColor = isDark ? '#1e293b' : '#e8eef5';
+
+  const CustomTooltip = ({ active, payload }) => {
+    if (!active || !payload || !payload.length) return null;
+    const row = payload[0].payload;
+    return (
+      <div className="bg-white dark:bg-slate-900 border border-[#E8EEF5] dark:border-slate-700 rounded-xl shadow-card-hover p-3 text-xs space-y-1">
+        <p className="font-bold text-navy-900 dark:text-white flex items-center gap-1.5">
+          <span
+            className="h-2.5 w-2.5 rounded-full shrink-0"
+            style={{ backgroundColor: row.color_code || '#2563EB' }}
+          />
+          {row.party_name}
+        </p>
+        <p className="text-muted dark:text-slate-400">Leader: {row.leader}</p>
+        <p className="font-semibold text-ink dark:text-slate-100 tabular-nums">
+          Votes: {row.votes} ({row.percentage}%)
+        </p>
+      </div>
+    );
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="large" />
-          <p className="mt-4 text-gray-600">Loading election results...</p>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatSkeleton />
+          <StatSkeleton />
+          <StatSkeleton />
+          <StatSkeleton />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <CardSkeleton lines={6} />
+          <CardSkeleton lines={6} />
         </div>
       </div>
     );
   }
 
-  if (error) {
+  if (error && !data) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="bg-red-50 p-8 rounded-xl text-center max-w-md">
-          <ChartBarIcon className="h-16 w-16 text-red-400 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-red-800 mb-2">Oops!</h2>
-          <p className="text-red-600 mb-4">{error}</p>
-          <button
-            onClick={fetchResults}
-            className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700"
-          >
-            Try Again
-          </button>
-        </div>
+      <div className="max-w-xl mx-auto px-4 py-16">
+        <EmptyState
+          icon={ChartBarIcon}
+          title="Could not load election results"
+          description={error}
+          action={
+            <Button onClick={() => fetchResults(true)} loading={refreshing}>
+              Try Again
+            </Button>
+          }
+        />
       </div>
     );
   }
 
-  if (!results || results.results.length === 0) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="bg-yellow-50 p-8 rounded-xl text-center max-w-md">
-          <ChartBarIcon className="h-16 w-16 text-yellow-400 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-yellow-800 mb-2">No Votes Yet</h2>
-          <p className="text-yellow-600 mb-4">
-            Be the first to cast your vote! The results will appear here once voting begins.
-          </p>
-          <button
-            onClick={() => window.location.href = '/vote'}
-            className="bg-primary-600 text-white px-6 py-2 rounded-lg hover:bg-primary-700"
-          >
-            Go to Vote
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const election = data?.election;
+  const results = data?.results || [];
+  const totalVotes = data?.total_votes || 0;
+  const totalVoters = data?.total_voters || 0;
+  const remainingVoters = data?.remaining_voters ?? Math.max(0, totalVoters - totalVotes);
+  const turnout = data?.turnout ?? 0;
+  const resultsHidden = Boolean(data?.results_hidden);
+  const isTie = Boolean(data?.is_tie);
+  const leadingParties = data?.leading_parties || [];
+  const pieData = results.filter((r) => r.votes > 0);
+  const percentageSum = Number(results.reduce((acc, r) => acc + Number(r.percentage || 0), 0).toFixed(2));
 
-  // Find leading party
-  const leadingParty = results.results.reduce((max, party) => 
-    party.votes > max.votes ? party : max
-  , results.results[0]);
+  const statusBadge =
+    election?.result_type === 'HIDDEN'
+      ? { label: 'Results Withheld', variant: 'warning' }
+      : election?.result_type === 'PRELIMINARY'
+        ? { label: 'Preliminary / Live Results', variant: 'teal' }
+        : { label: 'Final Election Results', variant: 'navy' };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <div className="bg-primary-100 p-3 rounded-full">
-              <ChartBarIcon className="h-12 w-12 text-primary-600" />
-            </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={statusBadge.variant} dot>
+              {statusBadge.label}
+            </Badge>
+            <Badge variant={election?.effective_open ? 'success' : 'neutral'}>
+              Voting: {election?.effective_open ? 'OPEN' : 'CLOSED'}
+            </Badge>
           </div>
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">
-            Election Results
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white">
+            {election?.title || 'Election Results Dashboard'}
           </h1>
-          <div className="flex items-center justify-center space-x-4 text-sm text-gray-500">
-            <span className="flex items-center">
-              <ClockIcon className="h-4 w-4 mr-1" />
-              Last updated: {lastUpdated}
+          <p className="text-xs sm:text-sm text-muted dark:text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1">
+              <ClockIcon className="h-4 w-4" />
+              Last updated:{' '}
+              {data?.last_updated ? new Date(data.last_updated).toLocaleTimeString() : '—'}
             </span>
-            <span className="flex items-center">
-              <UserGroupIcon className="h-4 w-4 mr-1" />
-              Total Voters: {results.total_voters}
-            </span>
-            <span className="flex items-center">
-              <CheckBadgeIcon className="h-4 w-4 mr-1" />
-              Turnout: {results.turnout}%
-            </span>
-          </div>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoRefresh}
+                onChange={(e) => setAutoRefresh(e.target.checked)}
+                className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              />
+              Auto-refresh (30s)
+            </label>
+          </p>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-md p-6 border-l-4 border-blue-500">
-            <p className="text-sm text-gray-600 mb-1">Total Votes</p>
-            <p className="text-3xl font-bold text-gray-900">{results.total_votes}</p>
-            <p className="text-xs text-gray-500 mt-2">cast so far</p>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-md p-6 border-l-4 border-green-500">
-            <p className="text-sm text-gray-600 mb-1">Voter Turnout</p>
-            <p className="text-3xl font-bold text-gray-900">{results.turnout}%</p>
-            <p className="text-xs text-green-600 mt-2">of registered voters</p>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-md p-6 border-l-4 border-purple-500">
-            <p className="text-sm text-gray-600 mb-1">Registered Voters</p>
-            <p className="text-3xl font-bold text-gray-900">{results.total_voters}</p>
-            <p className="text-xs text-gray-500 mt-2">eligible to vote</p>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-md p-6 border-l-4 border-yellow-500">
-            <p className="text-sm text-gray-600 mb-1">Remaining</p>
-            <p className="text-3xl font-bold text-gray-900">
-              {results.total_voters - results.total_votes}
-            </p>
-            <p className="text-xs text-gray-500 mt-2">haven't voted yet</p>
-          </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {election?.effective_open && election?.end_at && (
+            <CountdownTimer targetDate={election.end_at} label="Closes in" compact />
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => fetchResults(true)}
+            loading={refreshing}
+            leftIcon={ArrowPathIcon}
+          >
+            Refresh
+          </Button>
         </div>
+      </div>
 
-        {/* Leading Party Banner */}
-        {leadingParty && (
-          <div className="bg-gradient-to-r from-yellow-400 to-yellow-500 rounded-xl shadow-lg p-6 mb-8 text-white">
-            <div className="flex items-center justify-between flex-wrap">
-              <div className="flex items-center space-x-4">
-                <TrophyIcon className="h-12 w-12" />
+      {error && (
+        <Alert variant="warning" title="Showing last loaded data">
+          {error}
+        </Alert>
+      )}
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card padding="p-5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-muted dark:text-slate-400">
+              Total Votes Cast
+            </span>
+            <CheckBadgeIcon className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tabular-nums">
+            {totalVotes}
+          </p>
+          <p className="text-xs text-muted dark:text-slate-400 mt-1">Database-verified count</p>
+        </Card>
+
+        <Card padding="p-5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-muted dark:text-slate-400">
+              Voter Turnout
+            </span>
+            <ChartBarIcon className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-teal-600 dark:text-teal-400 tabular-nums">
+            {turnout}%
+          </p>
+          <div className="mt-2 h-1.5 w-full bg-[#E8EEF5] dark:bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-teal-600 rounded-full transition-all duration-500"
+              style={{ width: `${Math.min(100, turnout)}%` }}
+            />
+          </div>
+        </Card>
+
+        <Card padding="p-5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-muted dark:text-slate-400">
+              Registered Voters
+            </span>
+            <UserGroupIcon className="h-4 w-4 text-navy-700 dark:text-slate-300" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tabular-nums">
+            {totalVoters}
+          </p>
+          <p className="text-xs text-muted dark:text-slate-400 mt-1">Eligible electorate</p>
+        </Card>
+
+        <Card padding="p-5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-muted dark:text-slate-400">
+              Remaining Voters
+            </span>
+            <ClockIcon className="h-4 w-4 text-gold-500" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tabular-nums">
+            {remainingVoters}
+          </p>
+          <p className="text-xs text-muted dark:text-slate-400 mt-1">Have not cast a ballot</p>
+        </Card>
+      </div>
+
+      {/* Hidden results state */}
+      {resultsHidden ? (
+        <EmptyState
+          icon={EyeSlashIcon}
+          title="Results are currently withheld"
+          description="Per election administrator settings, party vote counts are hidden until results are published. Participation turnout above remains visible."
+          action={
+            <Link to="/voter/login">
+              <Button variant="primary">Voter Portal</Button>
+            </Link>
+          }
+        />
+      ) : (
+        <>
+          {/* Leading Party / Tie Banner */}
+          {leadingParties.length > 0 && (
+            <div className="rounded-2xl bg-navy-900 text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-navy-800">
+              <div className="flex items-start gap-4">
+                <div className="h-12 w-12 rounded-xl bg-gold-400/20 border border-gold-400/40 flex items-center justify-center shrink-0">
+                  {isTie ? (
+                    <ScaleIcon className="h-6 w-6 text-gold-400" />
+                  ) : (
+                    <TrophyIcon className="h-6 w-6 text-gold-400" />
+                  )}
+                </div>
                 <div>
-                  <p className="text-sm opacity-90">Leading Party</p>
-                  <h2 className="text-3xl font-bold">{leadingParty.party_name}</h2>
-                  <p className="text-sm opacity-90">
-                    {leadingParty.votes} votes ({leadingParty.percentage}%)
+                  <p className="text-xs font-semibold uppercase tracking-wider text-gold-300">
+                    {isTie
+                      ? `Tie for First Place (${leadingParties.length} Parties)`
+                      : election?.status === 'OPEN'
+                        ? 'Currently Leading (Preliminary)'
+                        : 'Top Vote Recipient (Final)'}
+                  </p>
+                  <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5">
+                    {leadingParties.map((p) => p.party_name).join(' · ')}
+                  </h2>
+                  <p className="text-sm text-slate-300 mt-1 tabular-nums">
+                    {leadingParties[0].votes} vote{leadingParties[0].votes === 1 ? '' : 's'} (
+                    {leadingParties[0].percentage}%)
+                    {!isTie && leadingParties[0].leader ? ` · Led by ${leadingParties[0].leader}` : ''}
                   </p>
                 </div>
               </div>
-              <div className="text-right">
-                <p className="text-sm opacity-90">Leader</p>
-                <p className="text-xl font-semibold">{leadingParty.leader}</p>
-              </div>
+              {election?.status === 'OPEN' && (
+                <Badge
+                  variant="warning"
+                  className="!bg-white/10 !border-white/20 !text-gold-200 self-start sm:self-center"
+                >
+                  Subject to change
+                </Badge>
+              )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Tab Navigation */}
-        <div className="border-b border-gray-200 mb-8">
-          <nav className="flex space-x-8">
-            <button
-              onClick={() => setActiveTab('overview')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'overview'
-                  ? 'border-primary-600 text-primary-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              Overview
-            </button>
-            <button
-              onClick={() => setActiveTab('charts')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'charts'
-                  ? 'border-primary-600 text-primary-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              Charts & Analytics
-            </button>
-            <button
-              onClick={() => setActiveTab('details')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'details'
-                  ? 'border-primary-600 text-primary-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              Detailed Results
-            </button>
-          </nav>
-        </div>
-
-        {/* Tab Content */}
-        {activeTab === 'overview' && (
-          <div className="space-y-8">
-            {/* Pie Chart */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Vote Distribution</h2>
-              <div className="h-[400px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={results.results}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, percent }) => `${name} (${(percent * 100).toFixed(1)}%)`}
-                      outerRadius={150}
-                      fill="#8884d8"
-                      dataKey="votes"
-                      nameKey="party_name"
-                    >
-                      {results.results.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color_code || COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<CustomTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Quick Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {results.results.map((party, index) => (
-                <div key={party.party_id} className="bg-white rounded-lg shadow p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-gray-900">{party.party_name}</h3>
-                    <div 
-                      className="w-4 h-4 rounded-full"
-                      style={{ backgroundColor: party.color_code || COLORS[index % COLORS.length] }}
-                    ></div>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Votes:</span>
-                      <span className="font-semibold text-gray-900">{party.votes}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Percentage:</span>
-                      <span className="font-semibold text-green-600">{party.percentage}%</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2.5 mt-2">
-                      <div 
-                        className="h-2.5 rounded-full"
-                        style={{ 
-                          width: `${party.percentage}%`,
-                          backgroundColor: party.color_code || COLORS[index % COLORS.length]
-                        }}
-                      ></div>
-                    </div>
-                  </div>
-                </div>
+          {/* Tabs */}
+          <div className="border-b border-[#E8EEF5] dark:border-slate-800 overflow-x-auto">
+            <nav className="flex gap-6 min-w-max" aria-label="Results view tabs">
+              {[
+                { id: 'overview', label: 'Overview & Charts' },
+                { id: 'details', label: 'Detailed Tally Table' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
+                    activeTab === tab.id
+                      ? 'border-brand-600 text-brand-600 dark:text-brand-400'
+                      : 'border-transparent text-muted dark:text-slate-400 hover:text-ink dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
               ))}
-            </div>
+            </nav>
           </div>
-        )}
 
-        {activeTab === 'charts' && (
-          <div className="space-y-8">
-            {/* Bar Chart */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Votes by Party</h2>
-              <div className="h-[400px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={results.results} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="party_name" />
-                    <YAxis />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Legend />
-                    <Bar dataKey="votes" fill="#3B82F6">
-                      {results.results.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color_code || COLORS[index % COLORS.length]} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+          {results.length === 0 ? (
+            <EmptyState
+              icon={ChartBarIcon}
+              title="No parties registered yet"
+              description="Results will appear here once political parties are configured and voting begins."
+            />
+          ) : activeTab === 'overview' ? (
+            <div className="space-y-6">
+              {totalVotes === 0 && (
+                <Alert variant="info" title="No ballots cast yet">
+                  All registered parties are listed below at 0 votes. Charts will populate automatically as soon as voters submit ballots.
+                </Alert>
+              )}
 
-            {/* Percentage Chart */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Vote Percentage</h2>
-              <div className="h-[400px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={results.results} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="party_name" />
-                    <YAxis domain={[0, 100]} />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Legend />
-                    <Bar dataKey="percentage" fill="#10B981">
-                      {results.results.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color_code || COLORS[index % COLORS.length]} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+              {/* Charts Row */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Doughnut Chart */}
+                <Card>
+                  <h3 className="text-base font-bold text-navy-900 dark:text-white mb-1">
+                    Vote Share Distribution
+                  </h3>
+                  <p className="text-xs text-muted dark:text-slate-400 mb-5">
+                    Proportional share of all cast ballots
+                  </p>
+                  {pieData.length === 0 ? (
+                    <div className="h-[300px] flex items-center justify-center text-sm text-muted dark:text-slate-400">
+                      Waiting for first ballot…
+                    </div>
+                  ) : (
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={pieData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={62}
+                            outerRadius={105}
+                            paddingAngle={2}
+                            dataKey="votes"
+                            nameKey="party_name"
+                          >
+                            {pieData.map((entry, idx) => (
+                              <Cell
+                                key={entry.party_id}
+                                fill={entry.color_code || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]}
+                              />
+                            ))}
+                          </Pie>
+                          <Tooltip content={<CustomTooltip />} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
 
-            {/* Area Chart */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Vote Distribution Trend</h2>
-              <div className="h-[400px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={results.results} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="party_name" />
-                    <YAxis />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Legend />
-                    <Area 
-                      type="monotone" 
-                      dataKey="votes" 
-                      stroke="#3B82F6" 
-                      fill="#93C5FD" 
-                      name="Votes"
-                    />
-                    <Area 
-                      type="monotone" 
-                      dataKey="percentage" 
-                      stroke="#10B981" 
-                      fill="#6EE7B7" 
-                      name="Percentage"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'details' && (
-          <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Party
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Leader
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Symbol
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Votes
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Percentage
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Progress
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {results.results.map((party, index) => (
-                  <tr key={party.party_id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div 
-                          className="w-3 h-3 rounded-full mr-2"
-                          style={{ backgroundColor: party.color_code || COLORS[index % COLORS.length] }}
-                        ></div>
-                        <span className="font-medium text-gray-900">{party.party_name}</span>
+                  {/* Accessible Legend */}
+                  <div className="mt-4 pt-4 border-t border-[#E8EEF5] dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {results.map((party, idx) => (
+                      <div
+                        key={party.party_id}
+                        className="flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0"
+                            style={{
+                              backgroundColor:
+                                party.color_code || FALLBACK_COLORS[idx % FALLBACK_COLORS.length],
+                            }}
+                          />
+                          <span className="truncate font-medium text-ink dark:text-slate-200">
+                            {party.party_name}
+                          </span>
+                        </span>
+                        <span className="font-semibold text-muted dark:text-slate-400 tabular-nums shrink-0">
+                          {party.percentage}%
+                        </span>
                       </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {party.leader}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {party.symbol || 'N/A'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
-                      {party.votes}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <span className="px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">
-                        {party.percentage}%
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="w-32 bg-gray-200 rounded-full h-2">
-                        <div 
-                          className="h-2 rounded-full"
-                          style={{ 
-                            width: `${party.percentage}%`,
-                            backgroundColor: party.color_code || COLORS[index % COLORS.length]
-                          }}
-                        ></div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-gray-50">
-                <tr>
-                  <td colSpan="3" className="px-6 py-4 text-sm font-medium text-gray-900">
-                    Total Votes
-                  </td>
-                  <td className="px-6 py-4 text-sm font-bold text-gray-900">
-                    {results.total_votes}
-                  </td>
-                  <td className="px-6 py-4 text-sm font-bold text-gray-900">
-                    100%
-                  </td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
+                    ))}
+                  </div>
+                </Card>
 
-        {/* Refresh Button */}
-        <div className="mt-8 text-center">
-          <button
-            onClick={fetchResults}
-            className="inline-flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-          >
-            <ArrowTrendingUpIcon className="h-5 w-5 mr-2" />
-            Refresh Results
-          </button>
-        </div>
-      </div>
+                {/* Votes Bar Chart */}
+                <Card>
+                  <h3 className="text-base font-bold text-navy-900 dark:text-white mb-1">
+                    Total Votes by Party
+                  </h3>
+                  <p className="text-xs text-muted dark:text-slate-400 mb-5">
+                    Raw ballot counts across all registered parties
+                  </p>
+                  <div className="h-[340px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={results}
+                        margin={{ top: 10, right: 16, left: 0, bottom: 20 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                        <XAxis
+                          dataKey="party_name"
+                          tick={{ fill: axisColor, fontSize: 11 }}
+                          axisLine={{ stroke: gridColor }}
+                          tickLine={false}
+                          interval={0}
+                          angle={-15}
+                          textAnchor="end"
+                          height={56}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tick={{ fill: axisColor, fontSize: 11 }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip content={<CustomTooltip />} />
+                        <Bar dataKey="votes" radius={[6, 6, 0, 0]} maxBarSize={56}>
+                          {results.map((entry, idx) => (
+                            <Cell
+                              key={entry.party_id}
+                              fill={entry.color_code || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </Card>
+              </div>
+
+              {/* Party Standing Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {results.map((party, idx) => {
+                  const color = party.color_code || FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+                  return (
+                    <Card key={party.party_id} padding="p-5">
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="h-9 w-9 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0"
+                            style={{ backgroundColor: color }}
+                          >
+                            {party.symbol && party.symbol.length <= 4
+                              ? party.symbol
+                              : party.party_name.slice(0, 2).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-navy-900 dark:text-white truncate">
+                              {party.party_name}
+                            </h4>
+                            <p className="text-xs text-muted dark:text-slate-400 truncate">
+                              Leader: {party.leader}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-lg font-extrabold text-navy-900 dark:text-white tabular-nums">
+                            {party.votes}
+                          </p>
+                          <p className="text-xs font-semibold text-teal-600 dark:text-teal-400 tabular-nums">
+                            {party.percentage}%
+                          </p>
+                        </div>
+                      </div>
+                      <div className="h-2 w-full bg-[#E8EEF5] dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${party.percentage}%`, backgroundColor: color }}
+                        />
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            /* Detailed Tally Table */
+            <Card padding="p-0" className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-[#E8EEF5] dark:divide-slate-800">
+                  <thead className="bg-[#F5F7FB] dark:bg-slate-800/70">
+                    <tr>
+                      <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted dark:text-slate-400">
+                        Rank
+                      </th>
+                      <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted dark:text-slate-400">
+                        Party
+                      </th>
+                      <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted dark:text-slate-400">
+                        Leader
+                      </th>
+                      <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted dark:text-slate-400">
+                        Symbol
+                      </th>
+                      <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-muted dark:text-slate-400">
+                        Votes
+                      </th>
+                      <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-muted dark:text-slate-400">
+                        Share
+                      </th>
+                      <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted dark:text-slate-400">
+                        Distribution
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E8EEF5] dark:divide-slate-800 bg-white dark:bg-slate-900">
+                    {results.map((party, idx) => {
+                      const color = party.color_code || FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+                      return (
+                        <tr
+                          key={party.party_id}
+                          className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          <td className="px-5 py-4 text-sm font-semibold text-muted dark:text-slate-400 tabular-nums">
+                            #{idx + 1}
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-2.5 font-semibold text-sm text-navy-900 dark:text-white">
+                              <span
+                                className="h-3 w-3 rounded-full shrink-0"
+                                style={{ backgroundColor: color }}
+                              />
+                              {party.party_name}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap text-sm text-muted dark:text-slate-300">
+                            {party.leader}
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap text-sm text-muted dark:text-slate-400">
+                            {party.symbol || '—'}
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap text-sm font-bold text-right text-navy-900 dark:text-white tabular-nums">
+                            {party.votes}
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap text-right">
+                            <Badge variant={party.votes > 0 ? 'teal' : 'neutral'}>
+                              {party.percentage}%
+                            </Badge>
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <div className="w-28 bg-[#E8EEF5] dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                              <div
+                                className="h-full rounded-full"
+                                style={{ width: `${party.percentage}%`, backgroundColor: color }}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="bg-[#F5F7FB] dark:bg-slate-800/70 font-semibold">
+                    <tr>
+                      <td colSpan={4} className="px-5 py-3.5 text-sm text-navy-900 dark:text-white">
+                        Total Recorded Ballots
+                      </td>
+                      <td className="px-5 py-3.5 text-sm text-right text-navy-900 dark:text-white tabular-nums">
+                        {totalVotes}
+                      </td>
+                      <td className="px-5 py-3.5 text-sm text-right text-navy-900 dark:text-white tabular-nums">
+                        {totalVotes > 0 ? `${percentageSum}%` : '0%'}
+                      </td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </Card>
+          )}
+
+          {/* Note */}
+          <p className="text-xs text-muted dark:text-slate-500 text-center pt-2">
+            {election?.status === 'OPEN'
+              ? 'Note: These are preliminary results updated as ballots are recorded. Final counts are established when administrators close the election.'
+              : 'Note: Voting is closed. Percentages may differ slightly from 100% due to two-decimal rounding.'}
+          </p>
+        </>
+      )}
     </div>
   );
 };

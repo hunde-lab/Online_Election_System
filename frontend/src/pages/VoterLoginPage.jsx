@@ -1,843 +1,375 @@
-// import React, { useState } from 'react';
-// import { useNavigate } from 'react-router-dom';
-// import { useAuth } from '../context/AuthContext';
-// import { IdentificationIcon, CalendarIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
-// import LoadingSpinner from '../components/LoadingSpinner';
-// // import { useAuth } from '../context/AuthContext';
-// const VoterLoginPage = () => {
-//   const navigate = useNavigate();
-//   const { voterLogin } = useAuth();
-
-//   const [formData, setFormData] = useState({
-//     fayda_id: '',
-//     date_of_birth: ''
-//   });
-  
-//   // UI state
-//   const [loading, setLoading] = useState(false);
-//   const [showOtpModal, setShowOtpModal] = useState(false);
-//   const [otp, setOtp] = useState(['', '', '', '', '', '']);
-//   const [simulatedOtp, setSimulatedOtp] = useState('');
-//   const [error, setError] = useState('');
-//   const [rememberMe, setRememberMe] = useState(false);
-
-
-
-
-
-//   // Handle input change
-//   const handleChange = (e) => {
-//     setFormData({
-//       ...formData,
-//       [e.target.name]: e.target.value
-//     });
-//     setError('');
-//   };
-
-//   // Handle form submission
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-//     setLoading(true);
-//     setError('');
-
-//     const result = await voterLogin(formData);
-    
-//     if (result.success) {
-//       // In development, show the simulated OTP
-//       if (import.meta.env.DEV && result.data.simulated_otp) {
-//         setSimulatedOtp(result.data.simulated_otp);
-//       }
-//       setShowOtpModal(true);
-//     } else {
-//       setError(result.error);
-//     }
-    
-//     setLoading(false);
-//   };
-
-
-//   // Handle OTP input change
-//   const handleOtpChange = (index, value) => {
-//     if (value.length > 1) return; // Only allow single digit
-    
-//     const newOtp = [...otp];
-//     newOtp[index] = value;
-//     setOtp(newOtp);
-
-//     // Auto-focus next input
-//     if (value && index < 5) {
-//       const nextInput = document.getElementById(`otp-${index + 1}`);
-//       if (nextInput) nextInput.focus();
-//     }
-//   };
-
-//   // Handle OTP keydown (for backspace)
-//   const handleOtpKeyDown = (index, e) => {
-//     if (e.key === 'Backspace' && !otp[index] && index > 0) {
-//       const prevInput = document.getElementById(`otp-${index - 1}`);
-//       if (prevInput) prevInput.focus();
-//     }
-//   };
-
-//   const handleOtpSubmit = (e) => {
-//   e.preventDefault();
-//   const otpString = otp.join('');
-  
-//   console.log('📱 OTP submitted:', otpString);
-  
-//   // Check if token exists before proceeding
-//   const token = localStorage.getItem('voterToken');
-//   console.log('📱 Token exists before redirect:', token ? 'YES' : 'NO');
-  
-//   if (otpString.length === 6) {
-//     // Show success message
-//     toast.success('Login verified! Redirecting...');
-//     setShowOtpModal(false);
-    
-//     // Force navigation with window.location
-//     console.log('📱 Redirecting to /vote');
-//     window.location.href = '/vote';
-//   } else {
-//     toast.error('Please enter 6-digit code');
-//   }
-// };
-
-//   // Resend OTP
-//   const handleResendOtp = () => {
-//     setOtp(['', '', '', '', '', '']);
-//     toast.success('New OTP sent!');
-//     // In a real app, you'd call an API to resend OTP
-//   };
-
-//   const directLoginTest = async () => {
-//   console.log('🧪 Direct login test starting...');
-  
-//   try {
-//     const response = await fetch('http://localhost:5000/api/voters/login', {
-//       method: 'POST',
-//       headers: { 'Content-Type': 'application/json' },
-//       body: JSON.stringify({
-//         fayda_id: 'FAYDA001',
-//         date_of_birth: '1990-01-01'
-//       })
-//     });
-    
-//     const data = await response.json();
-//     console.log('🧪 Response:', data);
-    
-//     if (data.success) {
-//       const token = data.data.token;
-//       console.log('🧪 Token received:', token);
-      
-//       // Save token manually
-//       localStorage.setItem('voterToken', token);
-//       console.log('🧪 Token saved manually');
-      
-//       // Verify
-//       const saved = localStorage.getItem('voterToken');
-//       console.log('🧪 Verification - Token saved:', saved ? 'YES' : 'NO');
-      
-//       if (saved) {
-//         alert('Token saved successfully! Now try navigating to /vote');
-//         window.location.href = '/vote';
-//       } else {
-//         alert('Failed to save token!');
-//       }
-//     } else {
-//       alert('Login failed: ' + data.error);
-//     }
-//   } catch (err) {
-//     console.error('🧪 Error:', err);
-//     alert('Error: ' + err.message);
-//   }
-// };
-
-// // Add this button in your JSX
-// <button
-//   type="button"
-//   onClick={directLoginTest}
-//   className="w-full bg-orange-600 text-white py-2 px-4 rounded-lg mb-4"
-// >
-//   🧪 Direct Login Test (Saves Token)
-// </button>
-
-//   return (
-//     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4 sm:px-6 lg:px-8">
-//       <div className="max-w-md w-full">
-//         {/* Header */}
-//         <div className="text-center mb-8">
-//           <div className="flex justify-center mb-4">
-//             <ShieldCheckIcon className="h-16 w-16 text-primary-600" />
-//           </div>
-//           <h2 className="text-3xl font-extrabold text-gray-900">
-//             Voter Login
-//           </h2>
-//           <p className="mt-2 text-sm text-gray-600">
-//             Enter your Fayda National ID and Date of Birth to vote
-//           </p>
-//         </div>
-
-//         {/* Main Login Form */}
-//         <div className="bg-white rounded-2xl shadow-xl p-8">
-//           {error && (
-//             <div className="mb-4 bg-red-50 border-l-4 border-red-400 p-4 rounded">
-//               <p className="text-sm text-red-700">{error}</p>
-//             </div>
-//           )}
-
-//           <form onSubmit={handleSubmit} className="space-y-6">
-//             {/* Fayda ID Field */}
-//             <div>
-//               <label htmlFor="fayda_id" className="block text-sm font-medium text-gray-700 mb-2">
-//                 Fayda National ID
-//               </label>
-//               <div className="relative">
-//                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-//                   <IdentificationIcon className="h-5 w-5 text-gray-400" />
-//                 </div>
-//                 <input
-//                   id="fayda_id"
-//                   name="fayda_id"
-//                   type="text"
-//                   required
-//                   value={formData.fayda_id}
-//                   onChange={handleChange}
-//                   className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200"
-//                   placeholder="Enter your Fayda ID"
-//                   disabled={loading}
-//                 />
-//               </div>
-//               <p className="mt-1 text-xs text-gray-500">
-//                 Demo: Use "FAYDA001", "FAYDA002", or "FAYDA003"
-//               </p>
-//             </div>
-
-//             {/* Date of Birth Field */}
-//             <div>
-//               <label htmlFor="date_of_birth" className="block text-sm font-medium text-gray-700 mb-2">
-//                 Date of Birth
-//               </label>
-//               <div className="relative">
-//                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-//                   <CalendarIcon className="h-5 w-5 text-gray-400" />
-//                 </div>
-//                 <input
-//                   id="date_of_birth"
-//                   name="date_of_birth"
-//                   type="date"
-//                   required
-//                   value={formData.date_of_birth}
-//                   onChange={handleChange}
-//                   className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200"
-//                   disabled={loading}
-//                 />
-//               </div>
-//               <p className="mt-1 text-xs text-gray-500">
-//                 Demo: Use "1990-01-01" for FAYDA001
-//               </p>
-//             </div>
-
-//             {/* Remember Me Checkbox */}
-//             <div className="flex items-center justify-between">
-//               <div className="flex items-center">
-//                 <input
-//                   id="remember_me"
-//                   name="remember_me"
-//                   type="checkbox"
-//                   checked={rememberMe}
-//                   onChange={(e) => setRememberMe(e.target.checked)}
-//                   className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-//                 />
-//                 <label htmlFor="remember_me" className="ml-2 block text-sm text-gray-700">
-//                   Remember me
-//                 </label>
-//               </div>
-//               <div className="text-sm">
-//                 <a href="#" className="font-medium text-primary-600 hover:text-primary-500">
-//                   Forgot your ID?
-//                 </a>
-//               </div>
-//             </div>
-
-//             {/* Submit Button */}
-//             <button
-//               type="submit"
-//               disabled={loading}
-//               className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
-//             >
-//               {loading ? <LoadingSpinner size="small" color="white" /> : 'Continue to Vote'}
-//             </button>
-//           </form>
-
-//           {/* Demo Credentials Card */}
-//           <div className="mt-6 bg-blue-50 rounded-lg p-4">
-//             <h3 className="text-sm font-semibold text-blue-800 mb-2">Demo Credentials:</h3>
-//             <div className="space-y-1 text-xs text-blue-700">
-//               <p>• FAYDA001 / 1990-01-01 (Has not voted)</p>
-//               <p>• FAYDA002 / 1995-05-15 (Has not voted)</p>
-//               <p>• FAYDA003 / 1988-12-20 (Has not voted)</p>
-//             </div>
-//           </div>
-
-//           {/* Back to Home Link */}
-//           <div className="mt-6 text-center">
-//             <button
-//               onClick={() => navigate('/')}
-//               className="text-sm text-gray-600 hover:text-primary-600 transition-colors"
-//             >
-//               ← Back to Home
-//             </button>
-//           </div>
-//         </div>
-//       </div>
-
-//       {/* OTP Modal */}
-//       {showOtpModal && (
-//         <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50 animate-fade-in">
-//           <div className="bg-white rounded-2xl max-w-md w-full p-8 transform transition-all animate-slide-up">
-//             {/* Modal Header */}
-//             <div className="text-center mb-6">
-//               <div className="flex justify-center mb-4">
-//                 <ShieldCheckIcon className="h-16 w-16 text-green-500" />
-//               </div>
-//               <h3 className="text-2xl font-bold text-gray-900 mb-2">
-//                 Verify Your Identity
-//             </h3>
-//               <p className="text-sm text-gray-600">
-//                 Enter the 6-digit code sent to your phone
-//               </p>
-//             </div>
-
-//             {/* Simulated OTP for Demo */}
-//             {simulatedOtp && (
-//               <div className="mb-6 p-4 bg-yellow-50 border-2 border-yellow-200 rounded-xl">
-//                 <p className="text-sm text-yellow-800 text-center">
-//                   <span className="font-bold">🔐 Demo Mode:</span> Your OTP is{' '}
-//                   <span className="font-mono font-bold text-lg text-yellow-900">
-//                     {simulatedOtp}
-//                   </span>
-//                 </p>
-//               </div>
-//             )}
-
-//             {/* OTP Input Fields */}
-//             <form onSubmit={handleOtpSubmit}>
-//               <div className="flex justify-center space-x-2 mb-6">
-//                 {otp.map((digit, index) => (
-//                   <input
-//                     key={index}
-//                     id={`otp-${index}`}
-//                     type="text"
-//                     inputMode="numeric"
-//                     pattern="[0-9]*"
-//                     maxLength="1"
-//                     value={digit}
-//                     onChange={(e) => handleOtpChange(index, e.target.value)}
-//                     onKeyDown={(e) => handleOtpKeyDown(index, e)}
-//                     className="w-12 h-12 text-center text-2xl font-bold border-2 border-gray-300 rounded-lg focus:border-primary-500 focus:ring-2 focus:ring-primary-500 outline-none transition-all"
-//                     required
-//                     disabled={loading}
-//                   />
-//                 ))}
-//               </div>
-
-//               {/* Error Message */}
-//               {error && (
-//                 <p className="text-sm text-red-600 text-center mb-4">{error}</p>
-//               )}
-
-//               {/* Action Buttons */}
-//               <div className="space-y-3">
-//                 <button
-//                   type="submit"
-//                   disabled={loading || otp.join('').length !== 6}
-//                   className="w-full bg-primary-600 text-white py-3 px-4 rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 font-medium"
-//                 >
-//                   {loading ? <LoadingSpinner size="small" color="white" /> : 'Verify OTP'}
-//                 </button>
-
-//                 <button
-//                   type="button"
-//                   onClick={handleResendOtp}
-//                   className="w-full bg-gray-100 text-gray-700 py-3 px-4 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200 font-medium"
-//                   disabled={loading}
-//                 >
-//                   Resend OTP
-//                 </button>
-
-//                 <button
-//                   type="button"
-//                   onClick={() => setShowOtpModal(false)}
-//                   className="w-full text-gray-500 hover:text-gray-700 text-sm"
-//                   disabled={loading}
-//                 >
-//                   Cancel
-//                 </button>
-//               </div>
-
-
-//               {/* Add this button right after your submit button */}
-// <button
-//   type="button"
-//   onClick={async () => {
-//     console.log('🧪 Direct login test starting...');
-    
-//     try {
-//       const response = await fetch('http://localhost:5000/api/voters/login', {
-//         method: 'POST',
-//         headers: { 'Content-Type': 'application/json' },
-//         body: JSON.stringify({
-//           fayda_id: 'FAYDA001',
-//           date_of_birth: '1990-01-01'
-//         })
-//       });
-      
-//       const data = await response.json();
-//       console.log('🧪 Response:', data);
-      
-//       if (data.success) {
-//         const token = data.data.token;
-//         console.log('🧪 Token received:', token.substring(0, 50) + '...');
-        
-//         // Save token manually
-//         localStorage.setItem('voterToken', token);
-//         console.log('🧪 Token saved manually');
-        
-//         // Verify
-//         const saved = localStorage.getItem('voterToken');
-//         console.log('🧪 Verification - Token saved:', saved ? 'YES' : 'NO');
-        
-//         if (saved) {
-//           alert('✅ Token saved successfully! Now check the debug section above - it should show ✅ Present');
-//           // Force refresh of debug section by re-rendering
-//           window.location.reload();
-//         } else {
-//           alert('❌ Failed to save token!');
-//         }
-//       } else {
-//         alert('Login failed: ' + data.error);
-//       }
-//     } catch (err) {
-//       console.error('🧪 Error:', err);
-//       alert('Error: ' + err.message);
-//     }
-//   }}
-//   className="w-full bg-orange-600 text-white py-3 px-4 rounded-lg hover:bg-orange-700 transition-colors font-medium mb-4"
-// >
-//   🧪 Direct Login Test (Saves Token)
-// </button>
-//             </form>
-
-
-//             {/* Security Note */}
-//             <p className="mt-4 text-xs text-center text-gray-500">
-//               ⚡ For demo purposes, any 6-digit code will work
-//             </p>
-//           </div>
-//         </div>
-//       )}
-//     </div>
-//   );
-// };
-
-// export default VoterLoginPage;
-
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { IdentificationIcon, CalendarIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
-import LoadingSpinner from '../components/LoadingSpinner';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  IdentificationIcon,
+  CalendarIcon,
+  ShieldCheckIcon,
+  LockClosedIcon,
+  ArrowLeftIcon,
+  CheckCircleIcon,
+} from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
+import { resultsAPI } from '../services/api';
+import { Alert, Badge, Button, Card, Input, Modal } from '../components/ui';
 
 const VoterLoginPage = () => {
   const navigate = useNavigate();
-  const { voterLogin } = useAuth();
-  
-  const [formData, setFormData] = useState({
-    fayda_id: '',
-    date_of_birth: ''
-  });
+  const { voter, voterLogin, verifyVoterOtp, resendVoterOtp } = useAuth();
+
+  const [formData, setFormData] = useState({ fayda_id: '', date_of_birth: '' });
+  const [electionInfo, setElectionInfo] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [showOtpModal, setShowOtpModal] = useState(false);
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [simulatedOtp, setSimulatedOtp] = useState('');
   const [error, setError] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
+
+  // OTP Modal state
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
+  const [otpError, setOtpError] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [simulatedOtp, setSimulatedOtp] = useState('');
+  const [voterPreview, setVoterPreview] = useState(null);
+  const otpRefs = useRef([]);
+
+  useEffect(() => {
+    if (voter) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [voter, navigate]);
+
+  useEffect(() => {
+    resultsAPI
+      .getStatus()
+      .then((res) => setElectionInfo(res.data.data?.election || null))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
     setError('');
   };
 
-  // Regular login using AuthContext
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const trimmedId = formData.fayda_id.trim();
+
+    if (trimmedId.length < 5) {
+      setError('Fayda ID must be at least 5 characters.');
+      return;
+    }
+    if (!formData.date_of_birth) {
+      setError('Please enter your date of birth.');
+      return;
+    }
+
     setLoading(true);
     setError('');
 
-    console.log('🔐 Regular login with:', formData);
-    const result = await voterLogin(formData);
-    console.log('🔐 Regular login result:', result);
-    
+    const result = await voterLogin({
+      fayda_id: trimmedId,
+      date_of_birth: formData.date_of_birth,
+    });
+
     if (result.success) {
-      console.log('✅ Login successful');
-      if (import.meta.env.DEV && result.data.simulated_otp) {
-        setSimulatedOtp(result.data.simulated_otp);
-      }
+      setSimulatedOtp(result.data.simulated_otp || '');
+      setVoterPreview(result.data.voter_preview || null);
+      setOtpDigits(['', '', '', '', '', '']);
+      setOtpError('');
+      setResendCooldown(30);
       setShowOtpModal(true);
+      setTimeout(() => otpRefs.current[0]?.focus(), 100);
+      toast.success('Credentials verified. Enter the 6-digit code to continue.');
     } else {
       setError(result.error);
     }
+
     setLoading(false);
   };
 
-  // DIRECT TEST - This is the orange button function
-  const directLoginTest = async () => {
-    console.log('🧪 DIRECT TEST: Starting...');
-    
-    try {
-      const response = await fetch('http://localhost:5000/api/voters/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fayda_id: 'FAYDA001',
-          date_of_birth: '1990-01-01'
-        })
-      });
-      
-      const data = await response.json();
-      console.log('🧪 Response:', data);
-      
-      if (data.success) {
-        const token = data.data.token;
-        console.log('🧪 Token received:', token);
-        
-        localStorage.setItem('voterToken', token);
-        console.log('🧪 Token saved');
-        
-        const saved = localStorage.getItem('voterToken');
-        if (saved) {
-          alert('✅ TOKEN SAVED SUCCESSFULLY! Now check the debug section below.');
-          // Force page to show updated token status
-          window.location.reload();
-        } else {
-          alert('❌ Failed to save token!');
-        }
-      } else {
-        alert('Login failed: ' + data.error);
-      }
-    } catch (err) {
-      console.error('🧪 Error:', err);
-      alert('Error: ' + err.message);
-    }
-  };
+  const handleOtpChange = (index, rawValue) => {
+    const digit = rawValue.replace(/\D/g, '').slice(-1);
+    const updated = [...otpDigits];
+    updated[index] = digit;
+    setOtpDigits(updated);
+    setOtpError('');
 
-  // Test navigation
-  const testNavigation = () => {
-    console.log('🧭 Testing navigation to /vote');
-    const token = localStorage.getItem('voterToken');
-    console.log('Current token:', token ? 'YES' : 'NO');
-    window.location.href = '/vote';
-  };
-
-  // Clear token
-  const clearToken = () => {
-    localStorage.removeItem('voterToken');
-    console.log('🗑️ Token cleared');
-    alert('Token cleared! Debug section should show ❌ Not present');
-    window.location.reload();
-  };
-
-  const handleOtpChange = (index, value) => {
-    if (value.length > 1) return;
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
-    if (value && index < 5) {
-      const nextInput = document.getElementById(`otp-${index + 1}`);
-      if (nextInput) nextInput.focus();
+    if (digit && index < 5) {
+      otpRefs.current[index + 1]?.focus();
     }
   };
 
   const handleOtpKeyDown = (index, e) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      const prevInput = document.getElementById(`otp-${index - 1}`);
-      if (prevInput) prevInput.focus();
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
     }
   };
 
- const handleOtpSubmit = (e) => {
-  e.preventDefault();
-  const otpString = otp.join('');
-  
-  console.log('📱 OTP submitted:', otpString);
-  
-  if (otpString.length === 6) {
-    console.log('📱 OTP valid, redirecting to /vote...');
-    
-    // Check if token exists before redirect
-    const token = localStorage.getItem('voterToken');
-    console.log('📱 Token before redirect:', token ? 'YES' : 'NO');
-    
-    if (!token) {
-      console.error('📱 No token found!');
-      toast.error('Please login again');
+  const handleOtpPaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const updated = ['', '', '', '', '', ''];
+    for (let i = 0; i < pasted.length; i += 1) {
+      updated[i] = pasted[i];
+    }
+    setOtpDigits(updated);
+    setOtpError('');
+    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
+  };
+
+  const handleOtpSubmit = async (e) => {
+    e.preventDefault();
+    const code = otpDigits.join('');
+    if (!/^\d{6}$/.test(code)) {
+      setOtpError('Please enter all 6 digits of your verification code.');
       return;
     }
-    
-    // Show success message
-    toast.success('Login successful! Redirecting...');
-    
-    // Close modal
-    setShowOtpModal(false);
-    
-    // Use multiple methods to ensure redirect works
-    setTimeout(() => {
-      // Method 1: React Router navigate
-      navigate('/vote');
-      
-      // Method 2: Force redirect after a short delay if needed
-      setTimeout(() => {
-        if (window.location.pathname !== '/vote') {
-          console.log('📱 Force redirect using window.location');
-          window.location.href = '/vote';
-        }
-      }, 500);
-    }, 500);
-    
-  } else {
-    console.log('📱 OTP invalid - need 6 digits, got:', otpString.length);
-    toast.error('Please enter 6-digit code');
-    setError('Please enter a valid 6-digit OTP');
-  }
-};
 
-  const handleResendOtp = () => {
-    setOtp(['', '', '', '', '', '']);
-    toast.success('New OTP sent!');
+    setOtpLoading(true);
+    setOtpError('');
+
+    const result = await verifyVoterOtp(code);
+    if (result.success) {
+      toast.success('Identity verified successfully!');
+      setShowOtpModal(false);
+      navigate('/dashboard', { replace: true });
+    } else {
+      setOtpError(result.error);
+    }
+    setOtpLoading(false);
+  };
+
+  const handleResendOtp = async () => {
+    setResendLoading(true);
+    setOtpError('');
+    const result = await resendVoterOtp();
+    if (result.success) {
+      setSimulatedOtp(result.data?.simulated_otp || '');
+      setOtpDigits(['', '', '', '', '', '']);
+      setResendCooldown(30);
+      toast.success(result.message || 'New code issued.');
+      otpRefs.current[0]?.focus();
+    } else {
+      setOtpError(result.error);
+    }
+    setResendLoading(false);
+  };
+
+  const closeOtpModal = () => {
+    if (otpLoading) return;
+    sessionStorage.removeItem('voterOtpToken');
+    setShowOtpModal(false);
+    setSimulatedOtp('');
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full">
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <ShieldCheckIcon className="h-16 w-16 text-primary-600" />
-          </div>
-          <h2 className="text-3xl font-extrabold text-gray-900">Voter Login</h2>
-          <p className="mt-2 text-sm text-gray-600">Enter your Fayda National ID and Date of Birth</p>
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          {error && (
-            <div className="mb-4 bg-red-50 border-l-4 border-red-400 p-4 rounded">
-              <p className="text-sm text-red-700">{error}</p>
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Left Info Panel */}
+        <div className="lg:col-span-5 rounded-2xl bg-navy-900 text-white p-8 flex flex-col justify-between">
+          <div>
+            <div className="h-12 w-12 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center mb-6">
+              <ShieldCheckIcon className="h-6 w-6 text-gold-400" />
             </div>
-          )}
-
-          {/* TEST BUTTONS SECTION - These will be visible */}
-          <div className="space-y-2 mb-6">
-            <button
-              onClick={directLoginTest}
-              className="w-full bg-orange-600 text-white py-3 px-4 rounded-lg hover:bg-orange-700 transition-colors font-medium"
-            >
-              🧪 DIRECT LOGIN TEST (Saves Token)
-            </button>
-            
-            <button
-              onClick={testNavigation}
-              className="w-full bg-green-600 text-white py-3 px-4 rounded-lg hover:bg-green-700 transition-colors font-medium"
-            >
-              🧭 TEST NAVIGATION to /vote
-            </button>
-            
-            <button
-              onClick={clearToken}
-              className="w-full bg-red-600 text-white py-3 px-4 rounded-lg hover:bg-red-700 transition-colors font-medium"
-            >
-              🗑️ CLEAR TOKEN
-            </button>
-          </div>
-
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-white text-gray-500">OR Regular Login</span>
-            </div>
-          </div>
-
-          {/* Regular Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label htmlFor="fayda_id" className="block text-sm font-medium text-gray-700 mb-2">
-                Fayda National ID
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <IdentificationIcon className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="fayda_id"
-                  name="fayda_id"
-                  type="text"
-                  required
-                  value={formData.fayda_id}
-                  onChange={handleChange}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  placeholder="Enter your Fayda ID"
-                  disabled={loading}
-                />
-              </div>
-              <p className="mt-1 text-xs text-gray-500">Demo: Use "FAYDA001", "FAYDA002", etc.</p>
-            </div>
-
-            <div>
-              <label htmlFor="date_of_birth" className="block text-sm font-medium text-gray-700 mb-2">
-                Date of Birth
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <CalendarIcon className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="date_of_birth"
-                  name="date_of_birth"
-                  type="date"
-                  required
-                  value={formData.date_of_birth}
-                  onChange={handleChange}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  disabled={loading}
-                />
-              </div>
-              <p className="mt-1 text-xs text-gray-500">Demo: Use "1990-01-01" for FAYDA001</p>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <input
-                  id="remember_me"
-                  name="remember_me"
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-                />
-                <label htmlFor="remember_me" className="ml-2 block text-sm text-gray-700">
-                  Remember me
-                </label>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
-            >
-              {loading ? <LoadingSpinner size="small" color="white" /> : 'Continue to Vote'}
-            </button>
-          </form>
-
-          {/* DEBUG SECTION - Shows token status */}
-          <div className="mt-6 p-4 bg-gray-100 rounded-lg">
-            <p className="text-sm font-medium text-gray-700 mb-2">🔍 Debug Info:</p>
-            <p className="text-xs text-gray-600">
-              Token in storage: {localStorage.getItem('voterToken') ? '✅ Present' : '❌ Not present'}
+            <h1 className="text-2xl font-extrabold tracking-tight">
+              Voter Verification Portal
+            </h1>
+            <p className="mt-3 text-sm text-slate-300 leading-relaxed">
+              Sign in with your registered Fayda National ID and date of birth. After credential verification, a one-time 6-digit code completes sign-in.
             </p>
-            <button 
-              onClick={() => {
-                const token = localStorage.getItem('voterToken');
-                console.log('Current token:', token ? token.substring(0, 50) + '...' : 'No token');
-                alert('Token: ' + (token ? 'Present (check console)' : 'Not present'));
-              }}
-              className="mt-2 text-xs text-blue-600 hover:text-blue-800"
-            >
-              Log Token to Console
-            </button>
-          </div>
 
-          <div className="mt-6 text-center">
-            <button
-              onClick={() => navigate('/')}
-              className="text-sm text-gray-600 hover:text-primary-600 transition-colors"
-            >
-              ← Back to Home
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* OTP Modal */}
-      {showOtpModal && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-8">
-            <div className="text-center mb-6">
-              <div className="flex justify-center mb-4">
-                <ShieldCheckIcon className="h-16 w-16 text-green-500" />
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">Verify Your Identity</h3>
-              <p className="text-sm text-gray-600">Enter the 6-digit code sent to your phone</p>
-            </div>
-
-            {simulatedOtp && (
-              <div className="mb-6 p-4 bg-yellow-50 border-2 border-yellow-200 rounded-xl">
-                <p className="text-sm text-yellow-800 text-center">
-                  <span className="font-bold">🔐 Demo Mode:</span> Your OTP is{' '}
-                  <span className="font-mono font-bold text-lg text-yellow-900">{simulatedOtp}</span>
-                </p>
+            {electionInfo && (
+              <div className="mt-6 rounded-xl bg-white/10 border border-white/15 p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-300">Election Status</span>
+                  <Badge
+                    variant={electionInfo.effective_open ? 'teal' : 'warning'}
+                    dot
+                    className="!bg-white/15 !border-white/20 !text-white"
+                  >
+                    {electionInfo.effective_open ? 'OPEN' : 'CLOSED'}
+                  </Badge>
+                </div>
+                <p className="text-sm font-semibold text-white">{electionInfo.title}</p>
               </div>
             )}
+          </div>
 
-            <form onSubmit={handleOtpSubmit}>
-              <div className="flex justify-center space-x-2 mb-6">
-                {otp.map((digit, index) => (
-                  <input
-                    key={index}
-                    id={`otp-${index}`}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength="1"
-                    value={digit}
-                    onChange={(e) => handleOtpChange(index, e.target.value)}
-                    onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                    className="w-12 h-12 text-center text-2xl font-bold border-2 border-gray-300 rounded-lg focus:border-primary-500 focus:ring-2 focus:ring-primary-500 outline-none"
-                    required
-                  />
-                ))}
-              </div>
-
-              <div className="space-y-3">
-                <button
-                  type="submit"
-                  className="w-full bg-primary-600 text-white py-3 px-4 rounded-lg hover:bg-primary-700 font-medium"
-                >
-                  Verify OTP
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResendOtp}
-                  className="w-full bg-gray-100 text-gray-700 py-3 px-4 rounded-lg hover:bg-gray-200 font-medium"
-                >
-                  Resend OTP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowOtpModal(false)}
-                  className="w-full text-gray-500 hover:text-gray-700 text-sm"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+          <div className="mt-8 space-y-2.5 text-xs text-slate-300">
+            <div className="flex items-center gap-2">
+              <CheckCircleIcon className="h-4 w-4 text-teal-400 shrink-0" />
+              <span>Must be 18 years or older to be eligible</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <LockClosedIcon className="h-4 w-4 text-teal-400 shrink-0" />
+              <span>Two-step OTP verification before issuing voting session</span>
+            </div>
           </div>
         </div>
-      )}
+
+        {/* Right Form Card */}
+        <Card className="lg:col-span-7 flex flex-col justify-center" padding="p-6 sm:p-8">
+          <div className="mb-6">
+            <h2 className="text-xl font-bold text-navy-900 dark:text-white">
+              Sign in as a Voter
+            </h2>
+            <p className="text-sm text-muted dark:text-slate-400 mt-1">
+              Enter the details matching your voter registration record.
+            </p>
+          </div>
+
+          {error && (
+            <Alert variant="error" className="mb-5">
+              {error}
+            </Alert>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            <Input
+              label="Fayda National ID"
+              id="fayda_id"
+              name="fayda_id"
+              type="text"
+              autoComplete="username"
+              placeholder="e.g., FAYDA001"
+              icon={IdentificationIcon}
+              value={formData.fayda_id}
+              onChange={handleChange}
+              disabled={loading}
+              required
+            />
+
+            <Input
+              label="Date of Birth"
+              id="date_of_birth"
+              name="date_of_birth"
+              type="date"
+              icon={CalendarIcon}
+              value={formData.date_of_birth}
+              onChange={handleChange}
+              disabled={loading}
+              required
+              helperText="Use the exact date listed on your registration record."
+            />
+
+            <Button type="submit" fullWidth size="lg" loading={loading}>
+              Continue to Verification
+            </Button>
+          </form>
+
+          <div className="mt-6 pt-5 border-t border-[#E8EEF5] dark:border-slate-800 flex items-center justify-between text-xs text-muted dark:text-slate-400">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1 font-medium hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
+            >
+              <ArrowLeftIcon className="h-3.5 w-3.5" />
+              Back to Home
+            </Link>
+            <Link
+              to="/results"
+              className="font-medium hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
+            >
+              Public Results →
+            </Link>
+          </div>
+        </Card>
+      </div>
+
+      {/* Real 2-Step OTP Verification Modal */}
+      <Modal
+        open={showOtpModal}
+        onClose={closeOtpModal}
+        title="Verify Your Identity"
+        description={
+          voterPreview
+            ? `Enter the 6-digit verification code for ${voterPreview.name} (${voterPreview.fayda_id}).`
+            : 'Enter the 6-digit verification code issued for this session.'
+        }
+        size="sm"
+        hideCloseButton={otpLoading}
+      >
+        {simulatedOtp && (
+          <Alert variant="warning" title="Development Demo Code" className="mb-5">
+            <div className="flex items-center justify-between gap-3">
+              <span>Use this code to complete verification:</span>
+              <span className="font-mono text-base font-extrabold tracking-widest text-amber-950 dark:text-amber-200 bg-white/70 dark:bg-amber-900/40 px-2.5 py-0.5 rounded-md">
+                {simulatedOtp}
+              </span>
+            </div>
+          </Alert>
+        )}
+
+        {otpError && (
+          <Alert variant="error" className="mb-4">
+            {otpError}
+          </Alert>
+        )}
+
+        <form onSubmit={handleOtpSubmit} className="space-y-5">
+          <div className="flex justify-center gap-2" onPaste={handleOtpPaste}>
+            {otpDigits.map((digit, index) => (
+              <input
+                key={index}
+                ref={(el) => {
+                  otpRefs.current[index] = el;
+                }}
+                type="text"
+                inputMode="numeric"
+                maxLength={1}
+                value={digit}
+                onChange={(e) => handleOtpChange(index, e.target.value)}
+                onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                disabled={otpLoading}
+                aria-label={`Verification digit ${index + 1}`}
+                className="w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-600/30 focus:border-brand-600 transition-all tabular-nums"
+              />
+            ))}
+          </div>
+
+          <Button
+            type="submit"
+            fullWidth
+            size="lg"
+            loading={otpLoading}
+            disabled={otpDigits.join('').length !== 6}
+          >
+            Verify &amp; Enter Portal
+          </Button>
+
+          <div className="flex items-center justify-between text-xs pt-1">
+            <button
+              type="button"
+              onClick={handleResendOtp}
+              disabled={resendCooldown > 0 || resendLoading || otpLoading}
+              className="font-semibold text-brand-600 dark:text-brand-400 hover:underline disabled:text-slate-400 disabled:no-underline"
+            >
+              {resendLoading
+                ? 'Sending…'
+                : resendCooldown > 0
+                  ? `Resend code in ${resendCooldown}s`
+                  : 'Resend code'}
+            </button>
+            <button
+              type="button"
+              onClick={closeOtpModal}
+              disabled={otpLoading}
+              className="text-muted dark:text-slate-400 hover:text-ink dark:hover:text-white"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

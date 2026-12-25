@@ -22,17 +22,19 @@ const Party = sequelize.define('Party', {
     },
     founded_year: {
         type: DataTypes.INTEGER,
+        allowNull: true,
         validate: {
             min: 1800,
             max: new Date().getFullYear()
         }
     },
     description: {
-        type: DataTypes.TEXT
+        type: DataTypes.TEXT,
+        allowNull: true
     },
     color_code: {
         type: DataTypes.STRING(7),
-        defaultValue: '#000000',
+        defaultValue: '#2563EB',
         validate: {
             is: /^#[0-9A-F]{6}$/i
         }

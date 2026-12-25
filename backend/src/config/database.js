@@ -1,59 +1,23 @@
-// const { Sequelize } = require('sequelize');
-// require('dotenv').config();
-
-// const sequelize = new Sequelize(
-//     process.env.DB_NAME,
-//     process.env.DB_USER,
-//     process.env.DB_PASSWORD,
-//     {
-//         host: process.env.DB_HOST,
-//         port: process.env.DB_PORT,
-//         dialect: 'mysql',
-//         logging: process.env.NODE_ENV === 'development' ? console.log : false,
-//         pool: {
-//             max: 10,
-//             min: 0,
-//             acquire: 30000,
-//             idle: 10000
-//         }
-//     }
-// );
-
-// const testConnection = async () => {
-//     try {
-//         await sequelize.authenticate();
-//         console.log('Database connection established successfully.');
-//     } catch (error) {
-//         console.error('Unable to connect to the database:', error);
-//         process.exit(1);
-//     }
-// };
-
-// module.exports = { sequelize, testConnection };
-
-
 const { Sequelize } = require('sequelize');
 require('dotenv').config();
 
-// XAMPP MySQL default configuration
 const sequelize = new Sequelize(
     process.env.DB_NAME || 'election_system',
     process.env.DB_USER || 'root',
-    process.env.DB_PASSWORD || '',  // Empty string for no password
+    process.env.DB_PASSWORD || '',
     {
         host: process.env.DB_HOST || 'localhost',
-        port: process.env.DB_PORT || 3306,
+        port: parseInt(process.env.DB_PORT || '3306', 10),
         dialect: 'mysql',
-        logging: process.env.NODE_ENV === 'development' ? console.log : false,
+        logging: process.env.DB_LOGGING === 'true' ? console.log : false,
         pool: {
-            max: 5,
+            max: 10,
             min: 0,
             acquire: 30000,
             idle: 10000
         },
         dialectOptions: {
-            // This helps with XAMPP connections
-            connectTimeout: 60000
+            connectTimeout: 20000
         },
         retry: {
             max: 3
@@ -64,30 +28,53 @@ const sequelize = new Sequelize(
 const testConnection = async () => {
     try {
         await sequelize.authenticate();
-        console.log('✅ Database connection established successfully.');
-        
-        // Test query
-        const [results] = await sequelize.query('SELECT 1+1 as result');
-        console.log('✅ Database query test passed.');
-        
+        await sequelize.query('SELECT 1+1 AS result');
+        console.log('Database connection established successfully.');
         return true;
     } catch (error) {
-        console.error('❌ Database connection failed:');
-        console.error('Error:', error.message);
-        
+        console.error('Database connection failed:', error.message);
         if (error.original) {
-            console.error('Original error:', error.original.code);
-            console.error('SQL Message:', error.original.sqlMessage);
+            console.error('Error code:', error.original.code);
         }
-        
-        console.log('\n🔧 Troubleshooting for XAMPP:');
-        console.log('1. Make sure XAMPP MySQL is running (green light)');
-        console.log('2. Check if port 3306 is not blocked');
-        console.log('3. Try connecting manually: mysql -u root');
-        console.log('4. Create database: CREATE DATABASE election_system;');
-        
+        console.error(
+            'Check that XAMPP MySQL is running, DB credentials in backend/.env are correct, and the database exists.'
+        );
         return false;
     }
 };
 
-module.exports = { sequelize, testConnection };
+/**
+ * Safely creates additive helper tables without modifying or dropping any existing tables/data.
+ */
+const ensureAuxiliaryTables = async () => {
+    await sequelize.query(`
+        CREATE TABLE IF NOT EXISTS election_settings (
+            id INT PRIMARY KEY AUTO_INCREMENT,
+            title VARCHAR(150) NOT NULL DEFAULT 'General Election',
+            description TEXT NULL,
+            start_at DATETIME NULL,
+            end_at DATETIME NULL,
+            results_published BOOLEAN NOT NULL DEFAULT TRUE,
+            updated_by INT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+
+    await sequelize.query(`
+        CREATE TABLE IF NOT EXISTS activity_logs (
+            id INT PRIMARY KEY AUTO_INCREMENT,
+            actor_type ENUM('admin', 'voter', 'system') NOT NULL DEFAULT 'system',
+            actor_id INT NULL,
+            action VARCHAR(80) NOT NULL,
+            entity_type VARCHAR(50) NULL,
+            entity_id INT NULL,
+            details VARCHAR(255) NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_activity_created_at (created_at),
+            INDEX idx_activity_action (action)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+};
+
+module.exports = { sequelize, testConnection, ensureAuxiliaryTables };

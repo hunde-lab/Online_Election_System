@@ -2,55 +2,98 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-navy: #102a43;
+  --color-blue: #2563eb;
+  --color-teal: #0d9488;
+  --color-gold: #d6a84f;
+  --color-surface: #f5f7fb;
+  --color-border: #e8eef5;
+  --color-ink: #172b4d;
+  --color-muted: #64748b;
+}
+
 @layer base {
+  html {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply bg-[#F5F7FB] text-[#172B4D] dark:bg-slate-950 dark:text-slate-100 antialiased overflow-x-hidden;
+  }
+
+  h1, h2, h3, h4 {
+    @apply tracking-tight;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-600/60 ring-offset-2 ring-offset-white dark:ring-offset-slate-950;
   }
 }
 
 @layer components {
+  .nav-link {
+    @apply inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-navy-900 dark:hover:text-white hover:bg-[#E8EEF5]/70 dark:hover:bg-slate-800/70 transition-colors;
+  }
+
+  .nav-link-active {
+    @apply text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60;
+  }
+
   .btn-primary {
-    @apply bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-all duration-200 font-medium focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-brand-700 active:bg-brand-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm;
   }
-  
+
   .btn-secondary {
-    @apply bg-gray-200 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-300 transition-all duration-200 font-medium focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2;
+    @apply inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-900 text-ink dark:text-slate-100 border border-[#E8EEF5] dark:border-slate-700 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
   }
-  
+
   .input-field {
-    @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200;
+    @apply w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-ink dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/25 focus:border-brand-600 dark:focus:border-brand-500 transition-colors disabled:opacity-60 disabled:bg-slate-100 dark:disabled:bg-slate-800;
   }
-  
+
   .card {
-    @apply bg-white rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300 p-6;
+    @apply bg-white dark:bg-slate-900 rounded-xl border border-[#E8EEF5] dark:border-slate-800 shadow-card;
+  }
+
+  .container-page {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
   }
 }
 
-/* Animations */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+/* Reusable subtle skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, #e8eef5 25%, #f5f7fb 50%, #e8eef5 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
 }
 
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.dark .skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
 }
 
+/* Utility classes referenced by legacy/pages */
 .animate-fade-in {
-  animation: fadeIn 0.3s ease-out;
+  animation: fadeIn 0.25s ease-out;
 }
 
 .animate-slide-up {
-  animation: slideUp 0.4s ease-out;
+  animation: slideUp 0.3s ease-out;
+}
+
+.animate-bounce-slow {
+  animation: pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,681 +1,479 @@
-// import React, { useState, useEffect } from 'react';
-// import { useNavigate } from 'react-router-dom';
-// import { useAuth } from '../context/AuthContext';
-// import { voterAPI } from '../services/api';
-// import LoadingSpinner from '../components/LoadingSpinner';
-// import { 
-//   CheckCircleIcon, 
-//   ShieldCheckIcon, 
-//   UserGroupIcon,
-//   ClockIcon,
-//   ExclamationTriangleIcon
-// } from '@heroicons/react/24/outline';
-
-// const VotingPage = () => {
-//   const navigate = useNavigate();
-//   const { voter } = useAuth();
-  
-//   // State
-//   const [parties, setParties] = useState([]);
-//   const [selectedParty, setSelectedParty] = useState(null);
-//   const [loading, setLoading] = useState(true);
-//   const [voting, setVoting] = useState(false);
-//   const [error, setError] = useState('');
-//   const [showConfirmModal, setShowConfirmModal] = useState(false);
-//   const [searchTerm, setSearchTerm] = useState('');
-//   const [sortBy, setSortBy] = useState('name');
-
-//   // Fetch parties on component mount
-//   useEffect(() => {
-//     fetchParties();
-//   }, []);
-
-
-
-//   // Fetch parties from API
-//   const fetchParties = async () => {
-//     try {
-//       setLoading(true);
-//       const response = await voterAPI.getParties();
-//       setParties(response.data.data);
-//       setError('');
-//     } catch (error) {
-//       setError('Failed to load parties. Please try again.');
-//       console.error('Error fetching parties:', error);
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   // Handle party selection
-//   const handlePartySelect = (party) => {
-//     setSelectedParty(party);
-//     setShowConfirmModal(true);
-//   };
-
-//   // Handle vote submission
-//   const handleVote = async () => {
-//     if (!selectedParty) return;
-    
-//     setVoting(true);
-//     setError('');
-
-//     try {
-//       await voterAPI.castVote(selectedParty.id);
-//       setShowConfirmModal(false);
-//       navigate('/vote/success');
-//     } catch (error) {
-//       setError(error.response?.data?.error || 'Failed to cast vote. Please try again.');
-//       setShowConfirmModal(false);
-//     } finally {
-//       setVoting(false);
-//     }
-//   };
-
-//   // Filter parties based on search
-//   const filteredParties = parties.filter(party =>
-//     party.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-//     party.leader.toLowerCase().includes(searchTerm.toLowerCase())
-//   );
-
-//   // Sort parties
-//   const sortedParties = [...filteredParties].sort((a, b) => {
-//     if (sortBy === 'name') {
-//       return a.name.localeCompare(b.name);
-//     } else if (sortBy === 'leader') {
-//       return a.leader.localeCompare(b.leader);
-//     }
-//     return 0;
-//   });
-
-//   // Loading state
-//   if (loading) {
-//     return (
-//       <div className="min-h-screen flex items-center justify-center">
-//         <div className="text-center">
-//           <LoadingSpinner size="large" />
-//           <p className="mt-4 text-gray-600">Loading parties...</p>
-//         </div>
-//       </div>
-//     );
-//   }
-
-//   return (
-//     <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
-//       <div className="max-w-7xl mx-auto">
-//         {/* Header Section */}
-//         <div className="text-center mb-8">
-//           <div className="flex justify-center mb-4">
-//             <div className="bg-primary-100 p-3 rounded-full">
-//               <UserGroupIcon className="h-12 w-12 text-primary-600" />
-//             </div>
-//           </div>
-//           <h1 className="text-4xl font-bold text-gray-900 mb-2">
-//             Cast Your Vote
-//           </h1>
-//           <p className="text-lg text-gray-600">
-//             Welcome, <span className="font-semibold text-primary-600">{voter?.name}</span>
-//           </p>
-          
-//           {/* Security Badge */}
-//           <div className="mt-4 inline-flex items-center px-4 py-2 bg-green-100 rounded-full">
-//             <ShieldCheckIcon className="h-5 w-5 text-green-600 mr-2" />
-//             <span className="text-green-800 font-medium">
-//               Your vote is secure and anonymous
-//             </span>
-//           </div>
-//         </div>
-
-//         {/* Error Message */}
-//         {error && (
-//           <div className="mb-6 bg-red-50 border-l-4 border-red-400 p-4 rounded-lg">
-//             <div className="flex">
-//               <ExclamationTriangleIcon className="h-5 w-5 text-red-400" />
-//               <p className="ml-3 text-sm text-red-700">{error}</p>
-//             </div>
-//           </div>
-//         )}
-
-//         {/* Search and Filter Bar */}
-//         <div className="mb-8 flex flex-col sm:flex-row gap-4">
-//           <div className="flex-1">
-//             <input
-//               type="text"
-//               placeholder="Search parties or leaders..."
-//               value={searchTerm}
-//               onChange={(e) => setSearchTerm(e.target.value)}
-//               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-//             />
-//           </div>
-//           <div className="sm:w-48">
-//             <select
-//               value={sortBy}
-//               onChange={(e) => setSortBy(e.target.value)}
-//               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-//             >
-//               <option value="name">Sort by Name</option>
-//               <option value="leader">Sort by Leader</option>
-//             </select>
-//           </div>
-//         </div>
-
-//         {/* Parties Grid */}
-//         {sortedParties.length === 0 ? (
-//           <div className="text-center py-12">
-//             <p className="text-gray-500 text-lg">No parties found matching your search.</p>
-//           </div>
-//         ) : (
-//           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-//             {sortedParties.map((party) => (
-//               <div
-//                 key={party.id}
-//                 className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer transform hover:-translate-y-1 group"
-//                 style={{ borderLeft: `8px solid ${party.color_code}` }}
-//                 onClick={() => handlePartySelect(party)}
-//               >
-//                 <div className="p-6">
-//                   <div className="flex items-start justify-between">
-//                     <div className="flex-1">
-//                       <h3 className="text-2xl font-bold text-gray-900 mb-2 group-hover:text-primary-600 transition-colors">
-//                         {party.name}
-//                       </h3>
-//                       <p className="text-gray-600 mb-3">
-//                         <span className="font-medium">Leader:</span> {party.leader}
-//                       </p>
-                      
-//                       {/* Party Details */}
-//                       <div className="space-y-2 mt-4">
-//                         {party.symbol && (
-//                           <div className="flex items-center text-sm text-gray-500">
-//                             <span className="font-medium w-20">Symbol:</span>
-//                             <span className="ml-2">{party.symbol}</span>
-//                           </div>
-//                         )}
-//                         {party.founded_year && (
-//                           <div className="flex items-center text-sm text-gray-500">
-//                             <span className="font-medium w-20">Founded:</span>
-//                             <span className="ml-2">{party.founded_year}</span>
-//                           </div>
-//                         )}
-//                         {party.description && (
-//                           <div className="flex items-start text-sm text-gray-500">
-//                             <span className="font-medium w-20">About:</span>
-//                             <span className="ml-2">{party.description.substring(0, 100)}...</span>
-//                           </div>
-//                         )}
-//                       </div>
-//                     </div>
-                    
-//                     {/* Party Icon/Color */}
-//                     <div 
-//                       className="w-16 h-16 rounded-full flex items-center justify-center text-white font-bold text-2xl shadow-lg"
-//                       style={{ backgroundColor: party.color_code }}
-//                     >
-//                       {party.name.charAt(0)}
-//                     </div>
-//                   </div>
-
-//                   {/* Vote Button */}
-//                   <button
-//                     onClick={(e) => {
-//                       e.stopPropagation();
-//                       handlePartySelect(party);
-//                     }}
-//                     className="mt-6 w-full bg-primary-600 text-white py-3 px-4 rounded-lg hover:bg-primary-700 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 font-medium"
-//                   >
-//                     Vote for {party.name}
-//                   </button>
-//                 </div>
-//               </div>
-//             ))}
-//           </div>
-//         )}
-
-//         {/* Voting Instructions */}
-//         <div className="mt-8 bg-blue-50 rounded-lg p-4">
-//           <div className="flex items-start">
-//             <div className="flex-shrink-0">
-//               <ClockIcon className="h-5 w-5 text-blue-400" />
-//             </div>
-//             <div className="ml-3">
-//               <h3 className="text-sm font-medium text-blue-800">Important Information</h3>
-//               <div className="mt-2 text-sm text-blue-700">
-//                 <ul className="list-disc list-inside space-y-1">
-//                   <li>You can only vote once - please choose carefully</li>
-//                   <li>Your vote is anonymous and secure</li>
-//                   <li>Click on any party card to see more details</li>
-//                   <li>Confirm your choice in the popup dialog</li>
-//                 </ul>
-//               </div>
-//             </div>
-//           </div>
-//         </div>
-//       </div>
-
-//       {/* Confirmation Modal */}
-//       {showConfirmModal && selectedParty && (
-//         <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-//           <div className="bg-white rounded-2xl max-w-md w-full p-8 transform transition-all animate-slide-up">
-//             {/* Modal Header */}
-//             <div className="text-center mb-6">
-//               <div className="flex justify-center mb-4">
-//                 <div 
-//                   className="w-20 h-20 rounded-full flex items-center justify-center text-white font-bold text-3xl"
-//                   style={{ backgroundColor: selectedParty.color_code }}
-//                 >
-//                   {selectedParty.name.charAt(0)}
-//                 </div>
-//               </div>
-//               <h3 className="text-2xl font-bold text-gray-900 mb-2">
-//                 Confirm Your Vote
-//               </h3>
-//               <p className="text-gray-600">
-//                 You are about to vote for:
-//               </p>
-//               <p className="text-2xl font-bold text-primary-600 mt-2">
-//                 {selectedParty.name}
-//               </p>
-//             </div>
-
-//             {/* Party Details */}
-//             <div className="bg-gray-50 rounded-lg p-4 mb-6">
-//               <div className="space-y-2">
-//                 <p className="text-sm">
-//                   <span className="font-medium text-gray-700">Leader:</span>{' '}
-//                   <span className="text-gray-900">{selectedParty.leader}</span>
-//                 </p>
-//                 {selectedParty.symbol && (
-//                   <p className="text-sm">
-//                     <span className="font-medium text-gray-700">Symbol:</span>{' '}
-//                     <span className="text-gray-900">{selectedParty.symbol}</span>
-//                   </p>
-//                 )}
-//                 {selectedParty.founded_year && (
-//                   <p className="text-sm">
-//                     <span className="font-medium text-gray-700">Founded:</span>{' '}
-//                     <span className="text-gray-900">{selectedParty.founded_year}</span>
-//                   </p>
-//                 )}
-//               </div>
-//             </div>
-
-//             {/* Warning Message */}
-//             <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 rounded-lg">
-//               <div className="flex">
-//                 <ExclamationTriangleIcon className="h-5 w-5 text-yellow-400" />
-//                 <p className="ml-3 text-sm text-yellow-700">
-//                   <span className="font-medium">Warning!</span> This action cannot be undone. 
-//                   You cannot change your vote after confirmation.
-//                 </p>
-//               </div>
-//             </div>
-
-//             {/* Action Buttons */}
-//             <div className="flex space-x-3">
-//               <button
-//                 onClick={handleVote}
-//                 disabled={voting}
-//                 className="flex-1 bg-green-600 text-white px-4 py-3 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50 transition-all duration-200 font-medium"
-//               >
-//                 {voting ? <LoadingSpinner size="small" color="white" /> : '✓ Yes, Confirm Vote'}
-//               </button>
-//               <button
-//                 onClick={() => setShowConfirmModal(false)}
-//                 disabled={voting}
-//                 className="flex-1 bg-gray-200 text-gray-800 px-4 py-3 rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200 font-medium"
-//               >
-//                 ✗ Cancel
-//               </button>
-//             </div>
-
-//             {/* Security Note */}
-//             <p className="mt-4 text-xs text-center text-gray-500">
-//               🔒 Your vote will be encrypted and stored anonymously
-//             </p>
-//           </div>
-//         </div>
-//       )}
-//     </div>
-//   );
-// };
-
-// export default VotingPage;
-
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { voterAPI } from '../services/api';
-import LoadingSpinner from '../components/LoadingSpinner';
-import { 
-  CheckCircleIcon, 
-  ShieldCheckIcon, 
-  UserGroupIcon,
-  ClockIcon,
-  ExclamationTriangleIcon
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  CheckCircleIcon,
+  ShieldCheckIcon,
+  ExclamationTriangleIcon,
+  ArrowRightIcon,
+  LockClosedIcon,
+  CalendarDaysIcon,
+  UserIcon,
 } from '@heroicons/react/24/outline';
+import { CheckCircleIcon as CheckCircleSolid } from '@heroicons/react/24/solid';
+import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
+import { resultsAPI, voterAPI, extractApiError } from '../services/api';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardSkeleton,
+  ConfirmDialog,
+  CountdownTimer,
+  EmptyState,
+  SearchBar,
+  Select,
+} from '../components/ui';
 
 const VotingPage = () => {
   const navigate = useNavigate();
-  const { voter } = useAuth();
-  
-  // State
+  const { voter, refreshVoterProfile } = useAuth();
+
+  const [election, setElection] = useState(null);
   const [parties, setParties] = useState([]);
   const [selectedParty, setSelectedParty] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [voting, setVoting] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [blockedReason, setBlockedReason] = useState('');
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('name');
 
-  // Fetch parties on component mount
   useEffect(() => {
-    fetchParties();
-  }, []);
+    let active = true;
 
-  // Fetch parties from API
-  const fetchParties = async () => {
-    try {
+    const loadBallot = async () => {
       setLoading(true);
-      const response = await voterAPI.getParties();
-      setParties(response.data.data);
       setError('');
-    } catch (error) {
-      setError('Failed to load parties. Please try again.');
-      console.error('Error fetching parties:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+      setBlockedReason('');
+      try {
+        const statusRes = await resultsAPI.getStatus();
+        if (!active) return;
+        const electionData = statusRes.data.data?.election;
+        setElection(electionData);
 
-  // Handle party selection
-  const handlePartySelect = (party) => {
-    setSelectedParty(party);
-    setShowConfirmModal(true);
-  };
+        if (voter?.has_voted) {
+          setBlockedReason('already_voted');
+          return;
+        }
 
-  // Handle vote submission
-  const handleVote = async () => {
-    if (!selectedParty) return;
-    
-    setVoting(true);
+        if (!electionData?.effective_open) {
+          setBlockedReason('closed');
+          return;
+        }
+
+        const partiesRes = await voterAPI.getParties();
+        if (!active) return;
+        setParties(partiesRes.data.data || []);
+      } catch (err) {
+        if (!active) return;
+        const msg = extractApiError(err, 'Failed to load ballot parties.');
+        if (err.response?.status === 403) {
+          if (msg.toLowerCase().includes('already')) {
+            setBlockedReason('already_voted');
+          } else {
+            setBlockedReason('closed');
+          }
+          setError(msg);
+        } else {
+          setError(msg);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadBallot();
+    return () => {
+      active = false;
+    };
+  }, [voter?.has_voted]);
+
+  const filteredAndSortedParties = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    const filtered = parties.filter(
+      (party) =>
+        party.name.toLowerCase().includes(q) ||
+        party.leader.toLowerCase().includes(q) ||
+        (party.symbol || '').toLowerCase().includes(q)
+    );
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'leader') return a.leader.localeCompare(b.leader);
+      if (sortBy === 'founded') return (a.founded_year || 9999) - (b.founded_year || 9999);
+      return a.name.localeCompare(b.name);
+    });
+  }, [parties, searchTerm, sortBy]);
+
+  const handleConfirmVote = async () => {
+    if (!selectedParty || submitting) return;
+    setSubmitting(true);
     setError('');
 
     try {
-      await voterAPI.castVote(selectedParty.id);
+      const response = await voterAPI.castVote(selectedParty.id);
+      const receipt = response.data.data;
       setShowConfirmModal(false);
-      navigate('/vote/success');
-    } catch (error) {
-      setError(error.response?.data?.error || 'Failed to cast vote. Please try again.');
+      await refreshVoterProfile();
+      toast.success('Your vote has been recorded!');
+      navigate('/vote/success', {
+        replace: true,
+        state: {
+          vote_hash: receipt.vote_hash,
+          voted_at: receipt.voted_at,
+          election_title: receipt.election_title || election?.title,
+        },
+      });
+    } catch (err) {
+      const msg = extractApiError(err, 'Could not submit your vote. Please try again.');
+      setError(msg);
       setShowConfirmModal(false);
+      toast.error(msg);
+      if (err.response?.status === 409) {
+        await refreshVoterProfile();
+        setBlockedReason('already_voted');
+      }
     } finally {
-      setVoting(false);
+      setSubmitting(false);
     }
   };
 
-  // Filter parties based on search
-  const filteredParties = parties.filter(party =>
-    party.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    party.leader.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  // Sort parties
-  const sortedParties = [...filteredParties].sort((a, b) => {
-    if (sortBy === 'name') {
-      return a.name.localeCompare(b.name);
-    } else if (sortBy === 'leader') {
-      return a.leader.localeCompare(b.leader);
-    }
-    return 0;
-  });
-
-  // Loading state
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="large" />
-          <p className="mt-4 text-gray-600">Loading parties...</p>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <CardSkeleton lines={2} />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <CardSkeleton lines={4} />
+          <CardSkeleton lines={4} />
+          <CardSkeleton lines={4} />
+          <CardSkeleton lines={4} />
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header Section */}
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <div className="bg-primary-100 p-3 rounded-full">
-              <UserGroupIcon className="h-12 w-12 text-primary-600" />
-            </div>
+  if (blockedReason === 'already_voted') {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16">
+        <Card className="text-center space-y-4 p-8">
+          <div className="mx-auto h-14 w-14 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+            <CheckCircleIcon className="h-8 w-8" />
           </div>
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">
-            Cast Your Vote
+          <h1 className="text-2xl font-bold text-navy-900 dark:text-white">
+            You Have Already Voted
           </h1>
-          <p className="text-lg text-gray-600">
-            Welcome, <span className="font-semibold text-primary-600">{voter?.name}</span>
+          <p className="text-sm text-muted dark:text-slate-400">
+            Your participation is already recorded for this election. Under the one-person, one-vote policy, you cannot submit another ballot.
           </p>
-          
-          {/* Security Badge */}
-          <div className="mt-4 inline-flex items-center px-4 py-2 bg-green-100 rounded-full">
-            <ShieldCheckIcon className="h-5 w-5 text-green-600 mr-2" />
-            <span className="text-green-800 font-medium">
-              Your vote is secure and anonymous
+          <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+            <Link to="/vote/success">
+              <Button variant="primary">View Receipt</Button>
+            </Link>
+            <Link to="/results">
+              <Button variant="secondary">View Results</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (blockedReason === 'closed') {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16">
+        <Card className="text-center space-y-4 p-8">
+          <div className="mx-auto h-14 w-14 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <LockClosedIcon className="h-8 w-8" />
+          </div>
+          <h1 className="text-2xl font-bold text-navy-900 dark:text-white">
+            Ballot Is Currently Closed
+          </h1>
+          <p className="text-sm text-muted dark:text-slate-400">
+            {error || 'Voting is not currently open. Return to your dashboard or view election results.'}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+            <Link to="/dashboard">
+              <Button variant="primary">Voter Dashboard</Button>
+            </Link>
+            <Link to="/results">
+              <Button variant="secondary">View Results</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pb-28">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in">
+        {/* Ballot Header */}
+        <Card className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="teal" dot>
+                Official Simulation Ballot
+              </Badge>
+              <span className="text-xs font-medium text-muted dark:text-slate-400">
+                Voter: {voter?.full_name || voter?.name}
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white">
+              {election?.title || 'Cast Your Vote'}
+            </h1>
+            <p className="text-sm text-muted dark:text-slate-400">
+              Select <strong className="text-ink dark:text-slate-200">one</strong> registered party below, then review and confirm your ballot before submission.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:items-end gap-2 shrink-0">
+            {election?.end_at && (
+              <CountdownTimer targetDate={election.end_at} label="Closes in" compact />
+            )}
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-700 dark:text-teal-400">
+              <ShieldCheckIcon className="h-4 w-4" />
+              One person, one ballot enforced on server
             </span>
           </div>
-        </div>
+        </Card>
 
-        {/* Error Message */}
         {error && (
-          <div className="mb-6 bg-red-50 border-l-4 border-red-400 p-4 rounded-lg">
-            <div className="flex">
-              <ExclamationTriangleIcon className="h-5 w-5 text-red-400" />
-              <p className="ml-3 text-sm text-red-700">{error}</p>
-            </div>
-          </div>
+          <Alert variant="error" title="Ballot Error">
+            {error}
+          </Alert>
         )}
 
-        {/* Search and Filter Bar */}
-        <div className="mb-8 flex flex-col sm:flex-row gap-4">
+        {/* Controls */}
+        <div className="flex flex-col sm:flex-row gap-3">
           <div className="flex-1">
-            <input
-              type="text"
-              placeholder="Search parties or leaders..."
+            <SearchBar
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              onChange={setSearchTerm}
+              placeholder="Search by party name, leader, or symbol…"
             />
           </div>
-          <div className="sm:w-48">
-            <select
+          <div className="sm:w-52">
+            <Select
+              aria-label="Sort parties"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option value="name">Sort by Name</option>
-              <option value="leader">Sort by Leader</option>
-            </select>
+              options={[
+                { value: 'name', label: 'Sort: Party Name (A–Z)' },
+                { value: 'leader', label: 'Sort: Leader Name' },
+                { value: 'founded', label: 'Sort: Founded Year' },
+              ]}
+            />
           </div>
         </div>
 
-        {/* Parties Grid */}
-        {sortedParties.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-gray-500 text-lg">No parties found matching your search.</p>
-          </div>
+        {/* Party Ballot Grid */}
+        {filteredAndSortedParties.length === 0 ? (
+          <EmptyState
+            title="No matching parties found"
+            description="Try clearing your search term to see all contesting parties on the ballot."
+            action={
+              searchTerm ? (
+                <Button variant="secondary" onClick={() => setSearchTerm('')}>
+                  Clear Search
+                </Button>
+              ) : null
+            }
+          />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {sortedParties.map((party) => (
-              <div
-                key={party.id}
-                className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer transform hover:-translate-y-1 group"
-                style={{ borderLeft: `8px solid ${party.color_code}` }}
-                onClick={() => handlePartySelect(party)}
-              >
-                <div className="p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <h3 className="text-2xl font-bold text-gray-900 mb-2 group-hover:text-primary-600 transition-colors">
-                        {party.name}
-                      </h3>
-                      <p className="text-gray-600 mb-3">
-                        <span className="font-medium">Leader:</span> {party.leader}
-                      </p>
-                      
-                      {/* Party Details */}
-                      <div className="space-y-2 mt-4">
-                        {party.symbol && (
-                          <div className="flex items-center text-sm text-gray-500">
-                            <span className="font-medium w-20">Symbol:</span>
-                            <span className="ml-2">{party.symbol}</span>
-                          </div>
-                        )}
-                        {party.founded_year && (
-                          <div className="flex items-center text-sm text-gray-500">
-                            <span className="font-medium w-20">Founded:</span>
-                            <span className="ml-2">{party.founded_year}</span>
-                          </div>
-                        )}
-                        {party.description && (
-                          <div className="flex items-start text-sm text-gray-500">
-                            <span className="font-medium w-20">About:</span>
-                            <span className="ml-2">{party.description.substring(0, 100)}...</span>
-                          </div>
+          <div
+            className="grid grid-cols-1 md:grid-cols-2 gap-5"
+            role="radiogroup"
+            aria-label="Contesting political parties"
+          >
+            {filteredAndSortedParties.map((party) => {
+              const isSelected = selectedParty?.id === party.id;
+              const accentColor = party.color_code || '#2563EB';
+              const badgeText =
+                party.symbol && party.symbol.length <= 4
+                  ? party.symbol
+                  : party.name.slice(0, 2).toUpperCase();
+
+              return (
+                <button
+                  key={party.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => setSelectedParty(party)}
+                  className={`text-left w-full rounded-xl bg-white dark:bg-slate-900 border-2 transition-all duration-200 overflow-hidden shadow-card hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                    isSelected
+                      ? 'border-brand-600 ring-4 ring-brand-600/10'
+                      : 'border-[#E8EEF5] dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <div className="h-1.5 w-full" style={{ backgroundColor: accentColor }} />
+                  <div className="p-5 sm:p-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <div
+                          className="h-12 w-12 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0"
+                          style={{ backgroundColor: accentColor }}
+                          aria-hidden="true"
+                        >
+                          {badgeText}
+                        </div>
+                        <div className="min-w-0">
+                          <h2 className="text-lg font-bold text-navy-900 dark:text-white leading-snug">
+                            {party.name}
+                          </h2>
+                          <p className="mt-1 text-sm text-muted dark:text-slate-400 flex items-center gap-1.5">
+                            <UserIcon className="h-4 w-4 shrink-0" />
+                            <span className="truncate">{party.leader}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 mt-0.5">
+                        {isSelected ? (
+                          <CheckCircleSolid className="h-7 w-7 text-brand-600" />
+                        ) : (
+                          <span className="block h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-600" />
                         )}
                       </div>
                     </div>
-                    
-                    {/* Party Icon/Color */}
-                    <div 
-                      className="w-16 h-16 rounded-full flex items-center justify-center text-white font-bold text-2xl shadow-lg"
-                      style={{ backgroundColor: party.color_code }}
-                    >
-                      {party.name.charAt(0)}
+
+                    <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                      {party.symbol && (
+                        <span className="px-2.5 py-1 rounded-md bg-[#F5F7FB] dark:bg-slate-800 text-ink dark:text-slate-200 font-medium border border-[#E8EEF5] dark:border-slate-700">
+                          Symbol: {party.symbol}
+                        </span>
+                      )}
+                      {party.founded_year && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F5F7FB] dark:bg-slate-800 text-muted dark:text-slate-300 font-medium border border-[#E8EEF5] dark:border-slate-700">
+                          <CalendarDaysIcon className="h-3.5 w-3.5" />
+                          Est. {party.founded_year}
+                        </span>
+                      )}
+                    </div>
+
+                    {party.description && (
+                      <p className="mt-3 text-sm text-muted dark:text-slate-400 leading-relaxed line-clamp-3">
+                        {party.description}
+                      </p>
+                    )}
+
+                    <div className="mt-4 pt-3 border-t border-[#E8EEF5] dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
+                      <span className={isSelected ? 'text-brand-600 dark:text-brand-400' : 'text-muted dark:text-slate-400'}>
+                        {isSelected ? 'Selected on your ballot' : 'Click to select'}
+                      </span>
+                      {isSelected && (
+                        <Badge variant="primary">Ready to Review</Badge>
+                      )}
                     </div>
                   </div>
-
-                  {/* Vote Button */}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePartySelect(party);
-                    }}
-                    className="mt-6 w-full bg-primary-600 text-white py-3 px-4 rounded-lg hover:bg-primary-700 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 font-medium"
-                  >
-                    Vote for {party.name}
-                  </button>
-                </div>
-              </div>
-            ))}
+                </button>
+              );
+            })}
           </div>
         )}
 
         {/* Voting Instructions */}
-        <div className="mt-8 bg-blue-50 rounded-lg p-4">
-          <div className="flex items-start">
-            <div className="flex-shrink-0">
-              <ClockIcon className="h-5 w-5 text-blue-400" />
-            </div>
-            <div className="ml-3">
-              <h3 className="text-sm font-medium text-blue-800">Important Information</h3>
-              <div className="mt-2 text-sm text-blue-700">
-                <ul className="list-disc list-inside space-y-1">
-                  <li>You can only vote once - please choose carefully</li>
-                  <li>Your vote is anonymous and secure</li>
-                  <li>Click on any party card to see more details</li>
-                  <li>Confirm your choice in the popup dialog</li>
-                </ul>
-              </div>
-            </div>
+        <Alert variant="info" title="Before you submit">
+          Selecting a party above does not cast your vote yet. Click <strong>Review &amp; Submit Ballot</strong> in the bottom bar to double-check your choice before final confirmation.
+        </Alert>
+      </div>
+
+      {/* Sticky Bottom Review Bar */}
+      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-[#E8EEF5] dark:border-slate-800 shadow-[0_-4px_20px_rgba(16,42,67,0.08)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {selectedParty ? (
+              <>
+                <span
+                  className="h-4 w-4 rounded-full shrink-0"
+                  style={{ backgroundColor: selectedParty.color_code || '#2563EB' }}
+                />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted dark:text-slate-400">
+                    Selected Choice
+                  </p>
+                  <p className="text-sm font-bold text-navy-900 dark:text-white truncate">
+                    {selectedParty.name} — {selectedParty.leader}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted dark:text-slate-400">
+                Select one party above to continue.
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {selectedParty && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedParty(null)}
+                disabled={submitting}
+              >
+                Clear
+              </Button>
+            )}
+            <Button
+              variant="teal"
+              size="md"
+              disabled={!selectedParty || submitting}
+              onClick={() => setShowConfirmModal(true)}
+              rightIcon={ArrowRightIcon}
+              className="flex-1 sm:flex-none"
+            >
+              Review &amp; Submit Ballot
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* Confirmation Modal */}
-      {showConfirmModal && selectedParty && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-8 transform transition-all animate-slide-up">
-            {/* Modal Header */}
-            <div className="text-center mb-6">
-              <div className="flex justify-center mb-4">
-                <div 
-                  className="w-20 h-20 rounded-full flex items-center justify-center text-white font-bold text-3xl"
-                  style={{ backgroundColor: selectedParty.color_code }}
-                >
-                  {selectedParty.name.charAt(0)}
-                </div>
+      {/* Confirmation Dialog */}
+      <ConfirmDialog
+        open={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={handleConfirmVote}
+        title="Confirm Your Final Vote"
+        message="Please verify your selection carefully. Once submitted, your vote cannot be changed or removed."
+        confirmText="Submit Final Vote"
+        cancelText="Go Back & Review"
+        variant="teal"
+        loading={submitting}
+      >
+        {selectedParty && (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-[#E8EEF5] dark:border-slate-700 bg-[#F5F7FB] dark:bg-slate-800 p-4 flex items-center gap-3.5">
+              <div
+                className="h-11 w-11 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0"
+                style={{ backgroundColor: selectedParty.color_code || '#2563EB' }}
+              >
+                {selectedParty.symbol && selectedParty.symbol.length <= 4
+                  ? selectedParty.symbol
+                  : selectedParty.name.slice(0, 2).toUpperCase()}
               </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">
-                Confirm Your Vote
-              </h3>
-              <p className="text-gray-600">
-                You are about to vote for:
-              </p>
-              <p className="text-2xl font-bold text-primary-600 mt-2">
-                {selectedParty.name}
-              </p>
-            </div>
-
-            {/* Party Details */}
-            <div className="bg-gray-50 rounded-lg p-4 mb-6">
-              <div className="space-y-2">
-                <p className="text-sm">
-                  <span className="font-medium text-gray-700">Leader:</span>{' '}
-                  <span className="text-gray-900">{selectedParty.leader}</span>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted dark:text-slate-400">
+                  Voting for
                 </p>
-                {selectedParty.symbol && (
-                  <p className="text-sm">
-                    <span className="font-medium text-gray-700">Symbol:</span>{' '}
-                    <span className="text-gray-900">{selectedParty.symbol}</span>
-                  </p>
-                )}
-                {selectedParty.founded_year && (
-                  <p className="text-sm">
-                    <span className="font-medium text-gray-700">Founded:</span>{' '}
-                    <span className="text-gray-900">{selectedParty.founded_year}</span>
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Warning Message */}
-            <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 rounded-lg">
-              <div className="flex">
-                <ExclamationTriangleIcon className="h-5 w-5 text-yellow-400" />
-                <p className="ml-3 text-sm text-yellow-700">
-                  <span className="font-medium">Warning!</span> This action cannot be undone. 
-                  You cannot change your vote after confirmation.
+                <p className="text-base font-bold text-navy-900 dark:text-white truncate">
+                  {selectedParty.name}
+                </p>
+                <p className="text-xs text-muted dark:text-slate-400 truncate">
+                  Leader: {selectedParty.leader}
                 </p>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex space-x-3">
-              <button
-                onClick={handleVote}
-                disabled={voting}
-                className="flex-1 bg-green-600 text-white px-4 py-3 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50 transition-all duration-200 font-medium"
-              >
-                {voting ? <LoadingSpinner size="small" color="white" /> : '✓ Yes, Confirm Vote'}
-              </button>
-              <button
-                onClick={() => setShowConfirmModal(false)}
-                disabled={voting}
-                className="flex-1 bg-gray-200 text-gray-800 px-4 py-3 rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200 font-medium"
-              >
-                ✗ Cancel
-              </button>
+            <div className="flex items-start gap-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-200">
+              <ExclamationTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>This action is final and irreversible for this election.</span>
             </div>
-
-            {/* Security Note */}
-            <p className="mt-4 text-xs text-center text-gray-500">
-              🔒 Your vote will be encrypted and stored anonymously
-            </p>
           </div>
-        </div>
-      )}
+        )}
+      </ConfirmDialog>
     </div>
   );
 };

@@ -1,5 +1,5 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
-import { voterAPI, adminAPI } from '../services/api';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
+import { voterAPI, adminAPI, extractApiError } from '../services/api';
 import toast from 'react-hot-toast';
 
 const AuthContext = createContext();
@@ -17,153 +17,149 @@ export const AuthProvider = ({ children }) => {
   const [admin, setAdmin] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    checkAuthStatus();
-  }, []);
-
-  const checkAuthStatus = async () => {
+  const checkAuthStatus = useCallback(async () => {
     const voterToken = localStorage.getItem('voterToken');
     const adminToken = localStorage.getItem('adminToken');
 
+    const tasks = [];
+
     if (voterToken) {
-      try {
-        const response = await voterAPI.getProfile();
-        setVoter(response.data.data);
-      } catch (error) {
-        localStorage.removeItem('voterToken');
-      }
+      tasks.push(
+        voterAPI
+          .getProfile({ skipAuthRedirect: true })
+          .then((res) => setVoter(res.data.data))
+          .catch(() => {
+            localStorage.removeItem('voterToken');
+            setVoter(null);
+          })
+      );
     }
 
     if (adminToken) {
-      try {
-        const response = await adminAPI.getProfile();
-        setAdmin(response.data.data);
-      } catch (error) {
-        localStorage.removeItem('adminToken');
-      }
+      tasks.push(
+        adminAPI
+          .getProfile({ skipAuthRedirect: true })
+          .then((res) => setAdmin(res.data.data))
+          .catch(() => {
+            localStorage.removeItem('adminToken');
+            setAdmin(null);
+          })
+      );
     }
+
+    await Promise.allSettled(tasks);
     setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    checkAuthStatus();
+  }, [checkAuthStatus]);
+
+  const refreshVoterProfile = useCallback(async () => {
+    const voterToken = localStorage.getItem('voterToken');
+    if (!voterToken) return null;
+    try {
+      const res = await voterAPI.getProfile({ skipAuthRedirect: true });
+      setVoter(res.data.data);
+      return res.data.data;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Step 1: Verify Fayda ID + Date of Birth & receive scoped OTP session token
+  const voterLogin = async (credentials) => {
+    try {
+      const response = await voterAPI.login(credentials);
+      const data = response.data.data;
+      if (data.otp_token) {
+        sessionStorage.setItem('voterOtpToken', data.otp_token);
+      }
+      return { success: true, data };
+    } catch (error) {
+      return {
+        success: false,
+        error: extractApiError(error, 'Unable to verify your credentials.'),
+      };
+    }
   };
 
-//   const voterLogin = async (credentials) => {
-//     try {
-//       const response = await voterAPI.login(credentials);
-//       const { token, ...voterData } = response.data.data;
-      
-//       localStorage.setItem('voterToken', token);
-//       setVoter(voterData);
-      
-//       toast.success('Login successful! Please verify OTP.');
-//       return { success: true, data: voterData };
-//     } catch (error) {
-//       return { 
-//         success: false, 
-//         error: error.response?.data?.error || 'Login failed' 
-//       };
-//     }
-//   };
-
-// const voterLogin = async (credentials) => {
-//   try {
-//     console.log('AuthContext: Sending login request with:', credentials);
-//     const response = await voterAPI.login(credentials);
-//     console.log('AuthContext: Login response:', response);
-    
-//     const { token, ...voterData } = response.data.data;
-    
-//     localStorage.setItem('voterToken', token);
-//     setVoter(voterData);
-    
-//     console.log('AuthContext: Token saved, voter state updated:', voterData);
-//     toast.success('Login successful! Please verify OTP.');
-//     return { success: true, data: voterData };
-//   } catch (error) {
-//     console.error('AuthContext: Login error:', error);
-//     console.error('AuthContext: Error response:', error.response);
-//     return { 
-//       success: false, 
-//       error: error.response?.data?.error || 'Login failed' 
-//     };
-//   }
-// };
-
-const voterLogin = async (credentials) => {
-  try {
-    console.log('🟢 AuthContext: Login request started');
-    const response = await voterAPI.login(credentials);
-    console.log('🟢 AuthContext: Response received:', response);
-    
-    // Make sure we're extracting the token correctly
-    const { token, ...voterData } = response.data.data;
-    console.log('🟢 AuthContext: Token received:', token ? 'Yes (length: ' + token.length + ')' : 'No');
-    console.log('🟢 AuthContext: Voter data:', voterData);
-    
-    // Save token to localStorage
-    if (token) {
-      localStorage.setItem('voterToken', token);
-      console.log('🟢 AuthContext: Token saved to localStorage');
-    } else {
-      console.error('🔴 AuthContext: No token received!');
+  // Step 2: Verify real 6-digit OTP on backend & receive full voter JWT
+  const verifyVoterOtp = async (otp) => {
+    try {
+      const response = await voterAPI.verifyOTP(otp);
+      const { token, ...voterData } = response.data.data;
+      sessionStorage.removeItem('voterOtpToken');
+      if (token) {
+        localStorage.setItem('voterToken', token);
+      }
+      setVoter(voterData);
+      return { success: true, data: voterData };
+    } catch (error) {
+      return {
+        success: false,
+        error: extractApiError(error, 'Verification failed. Please check the code.'),
+      };
     }
-    
-    // Update state
-    setVoter(voterData);
-    
-    console.log('🟢 AuthContext: Voter state updated');
-    console.log('🟢 AuthContext: localStorage check:', localStorage.getItem('voterToken') ? 'Token exists' : 'No token');
-    
-    toast.success('Login successful! Please verify OTP.');
-    return { success: true, data: voterData };
-  } catch (error) {
-    console.error('🔴 AuthContext: Login error:', error);
-    console.error('🔴 AuthContext: Error response:', error.response);
-    return { 
-      success: false, 
-      error: error.response?.data?.error || 'Login failed' 
-    };
-  }
-};
+  };
+
+  const resendVoterOtp = async () => {
+    try {
+      const response = await voterAPI.resendOTP();
+      return { success: true, data: response.data.data, message: response.data.message };
+    } catch (error) {
+      return {
+        success: false,
+        error: extractApiError(error, 'Could not resend verification code.'),
+      };
+    }
+  };
 
   const adminLogin = async (credentials) => {
     try {
       const response = await adminAPI.login(credentials);
       const { token, ...adminData } = response.data.data;
-      
-      localStorage.setItem('adminToken', token);
+      if (token) {
+        localStorage.setItem('adminToken', token);
+      }
       setAdmin(adminData);
-      
-      toast.success('Admin login successful!');
       return { success: true, data: adminData };
     } catch (error) {
-      return { 
-        success: false, 
-        error: error.response?.data?.error || 'Login failed' 
+      return {
+        success: false,
+        error: extractApiError(error, 'Invalid admin email or password.'),
       };
     }
   };
 
   const voterLogout = () => {
     localStorage.removeItem('voterToken');
+    sessionStorage.removeItem('voterOtpToken');
     setVoter(null);
-    toast.success('Logged out successfully');
+    toast.success('Signed out of voter portal');
   };
 
   const adminLogout = () => {
     localStorage.removeItem('adminToken');
     setAdmin(null);
-    toast.success('Logged out successfully');
+    toast.success('Signed out of admin console');
   };
 
   return (
-    <AuthContext.Provider value={{
-      voter,
-      admin,
-      loading,
-      voterLogin,
-      adminLogin,
-      voterLogout,
-      adminLogout,
-    }}>
+    <AuthContext.Provider
+      value={{
+        voter,
+        admin,
+        loading,
+        voterLogin,
+        verifyVoterOtp,
+        resendVoterOtp,
+        refreshVoterProfile,
+        adminLogin,
+        voterLogout,
+        adminLogout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

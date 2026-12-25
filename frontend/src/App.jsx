@@ -1,82 +1,110 @@
-
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Layout from './components/Layout';
+import LoadingSpinner from './components/LoadingSpinner';
 
 // Pages
-
-import TestLogin from '../TestLogin';
 import HomePage from './pages/HomePage';
 import VoterLoginPage from './pages/VoterLoginPage';
+import VoterDashboardPage from './pages/VoterDashboardPage';
 import VotingPage from './pages/VotingPage';
-import ResultsPage from './pages/ResultsPage';
 import VoteSuccessPage from './pages/VoteSuccessPage';
+import ResultsPage from './pages/ResultsPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
-// Protected Route Component
+import NotFoundPage from './pages/NotFoundPage';
+
 const ProtectedRoute = ({ children, type = 'voter' }) => {
-  const { voter, admin } = useAuth();
-  
-  console.log('ProtectedRoute - voter:', voter);
-  console.log('ProtectedRoute - type:', type);
-  
+  const { voter, admin, loading } = useAuth();
+
+  // Wait for AuthContext session check before redirecting on page reload
+  if (loading) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
+        <LoadingSpinner size="large" />
+        <p className="text-sm text-muted dark:text-slate-400">Verifying session…</p>
+      </div>
+    );
+  }
+
   if (type === 'voter' && !voter) {
-    console.log('No voter, redirecting to login');
     return <Navigate to="/voter/login" replace />;
   }
-  
+
   if (type === 'admin' && !admin) {
-    console.log('No admin, redirecting to admin login');
     return <Navigate to="/admin/login" replace />;
   }
-  
-  console.log('Access granted to protected route');
+
   return children;
 };
 
 function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/voter/login" element={<VoterLoginPage />} />
-            <Route 
-              path="/vote" 
-              element={
-                <ProtectedRoute type="voter">
-                  <VotingPage />
-                </ProtectedRoute>
-              } 
-            />
-            <Route path="/results" element={<ResultsPage />} />
-            
-            {/* <Route path="/test" element={<TestLogin />} /> */}
+    <ThemeProvider>
+      <Router>
+        <AuthProvider>
+          <Layout>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/voter/login" element={<VoterLoginPage />} />
+              <Route path="/results" element={<ResultsPage />} />
 
-            <Route path="/vote/success" element={
-              <ProtectedRoute type="voter">
-                <VoteSuccessPage />
-              </ProtectedRoute>
-            } />
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute type="voter">
+                    <VoterDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/vote"
+                element={
+                  <ProtectedRoute type="voter">
+                    <VotingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/vote/success"
+                element={
+                  <ProtectedRoute type="voter">
+                    <VoteSuccessPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route path="/admin/login" element={<AdminLoginPage />} />
-            <Route 
-              path="/admin/dashboard" 
-              element={
-                <ProtectedRoute type="admin">
-                  <AdminDashboardPage />
-                </ProtectedRoute>
-              } 
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Layout>
-        <Toaster position="top-right" />
-      </AuthProvider>
-    </Router>
+              <Route path="/admin/login" element={<AdminLoginPage />} />
+              <Route
+                path="/admin/dashboard"
+                element={
+                  <ProtectedRoute type="admin">
+                    <AdminDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Layout>
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              duration: 4000,
+              style: {
+                borderRadius: '10px',
+                fontSize: '13px',
+                fontWeight: 500,
+                boxShadow: '0 10px 25px -5px rgba(16, 42, 67, 0.14)',
+              },
+            }}
+          />
+        </AuthProvider>
+      </Router>
+    </ThemeProvider>
   );
 }
 

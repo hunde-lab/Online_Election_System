@@ -3,8 +3,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 require('dotenv').config();
 
-const { testConnection } = require('./src/config/database');
-const { sequelize } = require('./src/config/database');
+const { sequelize, testConnection, ensureAuxiliaryTables } = require('./src/config/database');
+const { getJwtSecret } = require('./src/utils/generateToken');
 const errorHandler = require('./src/middleware/errorHandler');
 
 // Import routes
@@ -12,54 +12,63 @@ const voterRoutes = require('./src/routes/voterRoutes');
 const adminRoutes = require('./src/routes/adminRoutes');
 const resultsRoutes = require('./src/routes/resultsRoutes');
 
-// Import models to ensure they're registered
+// Register models and associations
 require('./src/models');
 
 const app = express();
 
-// Middleware
+// Security headers
 app.use(helmet());
-// app.use(cors({
-//     origin: 'http://localhost:3000',
-//     credentials: true
-// }));
-app.use(cors({
-    origin: [
-        'http://localhost:3000', 
-        'http://localhost:5173', 
-        'http://localhost:5174', 
-        'http://localhost:5175', 
-        'http://localhost:5176',  // Add your current port
-        'http://127.0.0.1:5173',
-        'http://127.0.0.1:5176'
-    ],
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-}));
 
-// For development only - allows all localhost ports
+// Single clean CORS configuration driven by env + localhost dev origins
+const envOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+const isDev = process.env.NODE_ENV !== 'production';
+
 app.use(cors({
-    origin: function(origin, callback) {
-        // Allow all localhost origins with any port
-        if (!origin || origin.startsWith('http://localhost:')) {
-            callback(null, true);
-        } else {
-            callback(new Error('Not allowed by CORS'));
+    origin(origin, callback) {
+        // Allow server-to-server / Postman / curl requests with no Origin header
+        if (!origin) return callback(null, true);
+
+        if (envOrigins.includes(origin)) {
+            return callback(null, true);
         }
+
+        if (
+            isDev &&
+            /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+        ) {
+            return callback(null, true);
+        }
+
+        return callback(new Error('Not allowed by CORS'));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Safe body parsing limits
+app.use(express.json({ limit: '10kb' }));
+app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
-// Routes
-app.get('/api/health', (req, res) => {
-    res.json({ 
-        status: 'OK', 
+// Health check
+app.get('/api/health', async (req, res) => {
+    let dbStatus = 'disconnected';
+    try {
+        await sequelize.query('SELECT 1');
+        dbStatus = 'connected';
+    } catch {
+        dbStatus = 'disconnected';
+    }
+
+    res.status(dbStatus === 'connected' ? 200 : 503).json({
+        success: dbStatus === 'connected',
+        status: dbStatus === 'connected' ? 'OK' : 'DEGRADED',
+        database: dbStatus,
         message: 'Election System API is running',
         timestamp: new Date().toISOString()
     });
@@ -70,38 +79,40 @@ app.use('/api/voters', voterRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/results', resultsRoutes);
 
-// Error handling middleware
-app.use(errorHandler);
-
-// 404 handler - Fix the wildcard syntax
+// 404 handler (MUST come before errorHandler)
 app.use((req, res) => {
     res.status(404).json({
         success: false,
-        error: 'Route not found'
+        error: `Route not found: ${req.method} ${req.originalUrl}`
     });
 });
 
-// Database connection and server start
-const PORT = process.env.PORT || 5000;
+// Centralized error handler
+app.use(errorHandler);
+
+const PORT = parseInt(process.env.PORT || '5000', 10);
 
 const startServer = async () => {
     try {
-        // Test database connection
-        await testConnection();
-        
-        // Sync database (in development)
-        if (process.env.NODE_ENV === 'development') {
-            await sequelize.sync({ alter: true });
-            console.log('Database synced');
+        // Fail fast if JWT_SECRET is missing or too short
+        getJwtSecret();
+
+        const connected = await testConnection();
+        if (!connected) {
+            console.error('Server startup aborted because the database is unavailable.');
+            process.exit(1);
         }
-        
+
+        // Safely create only additive new tables (never alters/drops existing tables or data)
+        await ensureAuxiliaryTables();
+
         app.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
-            console.log(`Environment: ${process.env.NODE_ENV}`);
+            console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
             console.log(`API available at http://localhost:${PORT}/api`);
         });
     } catch (error) {
-        console.error('Failed to start server:', error);
+        console.error('Failed to start server:', error.message);
         process.exit(1);
     }
 };
